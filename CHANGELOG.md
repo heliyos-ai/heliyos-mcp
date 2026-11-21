@@ -4,6 +4,11 @@ All notable changes to `@heliyos/heliyos-mcp` are recorded here. The format foll
 
 ## [Unreleased]
 
+### Changed
+
+- Tool descriptions use Heliyos's own names for the services behind a trigger or tool, the values the Heliyos API now returns: `heliyos_triggers_list` describes trigger sources as `mailbox`, `meetings` and `connector`, and `heliyos_workers_tools_list` describes providers (and its `provider` filter) as `mailbox`, `google-drive`, `onedrive`, `hubspot`, `web`, `web-research` and `builtin`.
+- The bundled OpenAPI documents are synced with the current Heliyos API (mailbox and connector sign-in routes, realtime routes).
+
 ### Fixed
 
 - The server re-executes itself on the newest Node 20+ it can find when a client starts it with an older Node (a version manager's default, for example), instead of failing before the MCP handshake; it explains what to install when none exists.

@@ -514,7 +514,7 @@
   {
     "name": "heliyos_tasks_list",
     "title": "List tasks",
-    "description": "Lists tasks, newest first, optionally only those linked to one record (record_id), in one status, or matching text. Each task shows its id, title, status, priority, due date and whether workers are running on it. Use heliyos_tasks_get for the description and links. Returns structuredContent {tasks:[{id, title, status, ...}], next_cursor}.",
+    "description": "Lists tasks, newest first, optionally only those linked to one record (record_id), assigned to one person (assignee_id), in one status, or matching text. Each task shows its id, title, status, priority, due date and whether workers are running on it. Use heliyos_tasks_get for the description and links. Returns structuredContent {tasks:[{id, title, status, ...}], next_cursor}.",
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -522,6 +522,7 @@
       "openWorldHint": false
     },
     "inputKeys": [
+      "assignee_id",
       "cursor",
       "limit",
       "record_id",

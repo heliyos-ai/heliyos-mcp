@@ -305,9 +305,9 @@
         "description": "The integrations an organization can connect (Gmail, Outlook, HubSpot, LinkedIn, ...)."
       }
     },
-    "/v1/platform/integrations/nylas/auth-url": {
+    "/v1/platform/integrations/mailbox/auth-url": {
       "get": {
-        "operationId": "getNylasAuthUrl",
+        "operationId": "getMailboxAuthUrl",
         "tags": [
           "integrations"
         ],
@@ -397,96 +397,13 @@
               }
             }
           }
-        }
-      }
-    },
-    "/v1/platform/integrations/nylas/callback": {
-      "get": {
-        "operationId": "getNylasCallback",
-        "tags": [
-          "integrations"
-        ],
-        "parameters": [
-          {
-            "name": "code",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "maxLength": 4096
-            }
-          },
-          {
-            "name": "state",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string",
-              "maxLength": 2048
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "400": {
-            "description": "Validation failed",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Unauthenticated",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Forbidden",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
-            "description": "Not found",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "429": {
-            "description": "Rate limited",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
         },
-        "description": "The provider's browser redirect. Always answers 302 to the web's integrations page with status=ok|error."
+        "description": "The sign-in URL for a Gmail or Outlook mailbox (`provider` gmail | outlook). The provider sends the browser back to the platform, which stores the mailbox and redirects to the web's integrations page."
       }
     },
-    "/v1/platform/integrations/composio/auth-url": {
+    "/v1/platform/integrations/connector/auth-url": {
       "get": {
-        "operationId": "getComposioAuthUrl",
+        "operationId": "getConnectorAuthUrl",
         "tags": [
           "integrations"
         ],
@@ -497,8 +414,12 @@
             "required": true,
             "schema": {
               "type": "string",
-              "minLength": 1,
-              "maxLength": 100
+              "enum": [
+                "hubspot",
+                "typeform",
+                "google-drive",
+                "onedrive"
+              ]
             }
           },
           {
@@ -565,12 +486,13 @@
               }
             }
           }
-        }
+        },
+        "description": "The sign-in URL for a connected app (`provider`: hubspot, typeform, google-drive, onedrive). After sign-in the browser lands on the web's integrations page with callback=connector, provider and globalIntegrationId; the web then confirms the connection with GET /integrations/connector/callback."
       }
     },
-    "/v1/platform/integrations/composio/callback": {
+    "/v1/platform/integrations/connector/callback": {
       "get": {
-        "operationId": "getComposioCallback",
+        "operationId": "getConnectorCallback",
         "tags": [
           "integrations"
         ],
@@ -650,7 +572,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Confirms a connected app's sign-in: the connection must be this organization's and active."
       }
     },
     "/v1/platform/integrations": {
@@ -767,7 +690,7 @@
             "description": "Success"
           },
           "400": {
-            "description": "VALIDATION_FAILED: invalid body, or grantId differs from composioConnectionId.",
+            "description": "VALIDATION_FAILED: invalid body, or grantId differs from the connection id.",
             "content": {
               "application/json": {
                 "schema": {
@@ -787,7 +710,7 @@
             }
           },
           "403": {
-            "description": "FORBIDDEN_ACTION: the email names a mailbox another member connected (reconnect it through the Nylas sign-in flow).",
+            "description": "FORBIDDEN_ACTION: the email names a mailbox another member connected (reconnect it through the mailbox sign-in flow).",
             "content": {
               "application/json": {
                 "schema": {
@@ -797,7 +720,7 @@
             }
           },
           "404": {
-            "description": "NOT_FOUND: grantId/composioConnectionId is not a Composio connection created for this organization, or another organization's integration holds it.",
+            "description": "NOT_FOUND: the grantId or connection id is not a connected-app connection created for this organization, or another organization's integration holds it.",
             "content": {
               "application/json": {
                 "schema": {
@@ -903,7 +826,7 @@
             }
           }
         },
-        "description": "Creates an integration. Provider ids from the client are verified: grantId and composioConnectionId (send both equal, or one) must name a Composio connected account created for this organization (GET /integrations/composio/auth-url); Nylas grants and Unipile accounts are stored only by their server-side OAuth callbacks, so a bare Nylas grantId answers 404."
+        "description": "Creates an integration. Connection ids from the client are verified: grantId and the connection id (send both equal, or one) must name a connected-app connection created for this organization (GET /integrations/connector/auth-url); mailbox grants and LinkedIn accounts are stored only by their server-side sign-in callbacks, so a bare mailbox grantId answers 404."
       }
     },
     "/v1/platform/integrations/{id}": {
@@ -1419,7 +1342,7 @@
             }
           }
         },
-        "description": "Re-activates the integration on the grant it already holds and restarts its resync. A new grant is accepted only from the Nylas sign-in flow (GET /integrations/nylas/auth-url with reconnectIntegrationId). `grantId`, when sent, must be the stored grant. A personal integration (a member's Gmail/Outlook mailbox or LinkedIn account) can be changed only by the member who connected it or by an OWNER or ADMIN."
+        "description": "Re-activates the integration on the grant it already holds and restarts its resync. A new grant is accepted only from the mailbox sign-in flow (GET /integrations/mailbox/auth-url with reconnectIntegrationId). `grantId`, when sent, must be the stored grant. A personal integration (a member's Gmail/Outlook mailbox or LinkedIn account) can be changed only by the member who connected it or by an OWNER or ADMIN."
       }
     },
     "/v1/platform/integrations/{id}/inbox-syncs": {
@@ -6382,7 +6305,8 @@
               }
             }
           }
-        }
+        },
+        "description": "A research run's state (company enrichment or scout preview): 200 {data: {runId, status}}. A run the organization did not start is 404."
       }
     },
     "/v1/platform/lists": {
@@ -18584,7 +18508,7 @@
             }
           }
         },
-        "description": "The search run's results, offset paging: data is the page, meta.pagination is {limit, offset, hasMore} (hasMore when the page is full; no total is counted), meta.findallId the Parallel findall run."
+        "description": "The search run's results, offset paging: data is the page, meta.pagination is {limit, offset, hasMore} (hasMore when the page is full; no total is counted), meta.discoveryRunId the discovery run the results come from."
       }
     },
     "/v1/platform/searches/{id}/schema": {
@@ -21030,7 +20954,8 @@
               }
             }
           }
-        }
+        },
+        "description": "Progress of a global scout's preview run (its previewRunId). 200: {data: {status, progress_percent, progress_message, events: [{status?, message?, progress?}]}}, progress in 0..100. A run that is not one of the organization's previews is 404."
       }
     },
     "/v1/platform/agency/workspace": {
@@ -25912,9 +25837,9 @@
                   "executor": {
                     "type": "string",
                     "enum": [
-                      "composio",
-                      "nylas",
-                      "perplexity"
+                      "connector",
+                      "mailbox",
+                      "research"
                     ]
                   },
                   "executorConfig": {
@@ -25937,7 +25862,7 @@
             }
           }
         },
-        "description": "Creates an action (a tool workers can call). `executor` is one of \"composio\", \"nylas\" or \"perplexity\"; HTTP actions are seeded by Heliyos and cannot be created through the API."
+        "description": "Creates an action (a tool workers can call). `executor` is one of \"connector\", \"mailbox\" or \"research\"; HTTP actions are seeded by Heliyos and cannot be created through the API. The response never carries the action's executor configuration or code."
       }
     },
     "/v1/platform/actions/{id}": {
@@ -26155,9 +26080,9 @@
                   "executor": {
                     "type": "string",
                     "enum": [
-                      "composio",
-                      "nylas",
-                      "perplexity"
+                      "connector",
+                      "mailbox",
+                      "research"
                     ]
                   },
                   "executorConfig": {
@@ -26176,7 +26101,7 @@
             }
           }
         },
-        "description": "Updates an action. `executor` is one of \"composio\", \"nylas\" or \"perplexity\". The `executorConfig` of a seeded HTTP action cannot be changed (400)."
+        "description": "Updates an action. `executor` is one of \"connector\", \"mailbox\" or \"research\". The `executorConfig` of a seeded HTTP action cannot be changed (400)."
       },
       "delete": {
         "operationId": "deleteAction",

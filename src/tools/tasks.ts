@@ -125,11 +125,15 @@ export function taskTools({ client }: ToolContext): ToolSpec[] {
     name: "heliyos_tasks_list",
     title: "List tasks",
     description:
-      "Lists tasks, newest first, optionally only those linked to one record (record_id), in one status, or matching text. " +
+      "Lists tasks, newest first, optionally only those linked to one record (record_id), assigned to one person " +
+      "(assignee_id), in one status, or matching text. " +
       "Each task shows its id, title, status, priority, due date and whether workers are running on it. Use " +
       "heliyos_tasks_get for the description and links. Returns structuredContent {tasks:[{id, title, status, ...}], next_cursor}.",
     input: z.strictObject({
       record_id: hexId("record_id").optional().describe("Only tasks linked to this record."),
+      assignee_id: hexId("assignee_id")
+        .optional()
+        .describe("Only tasks assigned to this person: a user_id from heliyos_team_members_list."),
       status: statusInput.optional(),
       search: searchInput("task titles and descriptions"),
       limit: pageLimit("Tasks"),
@@ -140,10 +144,15 @@ export function taskTools({ client }: ToolContext): ToolSpec[] {
     annotations: READ_ONLY,
     truncationHint: LIST_TRUNCATION_HINT,
     async handler(args) {
+      const conditions = [
+        ...(args.status ? [{ field: "status", operator: "equals", value: args.status }] : []),
+        // By user id: a name match would also find someone with a similar name.
+        ...(args.assignee_id ? [{ field: "assignedUser.id", operator: "equals", value: args.assignee_id }] : []),
+      ];
       const filters = {
         ...(args.search ? { search: args.search } : {}),
         ...(args.record_id ? { relatedObjectId: args.record_id } : {}),
-        ...(args.status ? { filters: [{ field: "status", operator: "equals", value: args.status }] } : {}),
+        ...(conditions.length ? { filters: conditions } : {}),
       };
       const { data, meta } = await callOperation(client, "listTasks", {
         query: keysetListQuery(args, filters),

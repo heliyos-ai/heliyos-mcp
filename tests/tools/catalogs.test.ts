@@ -14,11 +14,11 @@ describe("heliyos_triggers_list", () => {
     const result = await call("heliyos_triggers_list", {});
     const text = expectOk(result);
     expect(text).toContain("6 triggers");
-    expect(text).toContain("email.received (event, interaction, gmail)");
+    expect(text).toContain("email.received (event, interaction, Gmail)");
     expect(text).toContain("watches chosen fields");
     const sc = result.structuredContent as Structured;
     expect(sc.triggers.map((t: any) => t.name)).toEqual(triggerCatalog.map((t) => t.name));
-    expect(sc.triggers[2]).toMatchObject({ name: "email.received", kind: "event", object_type: "interaction", integration: "gmail" });
+    expect(sc.triggers[2]).toMatchObject({ name: "email.received", kind: "event", object_type: "interaction", integration: "Gmail" });
     expect(sc.triggers[3].selects_attributes).toBe(true);
 
     const deals = (await call("heliyos_triggers_list", { object_type: "deals" })).structuredContent as Structured;
@@ -34,18 +34,18 @@ describe("heliyos_workers_tools_list", () => {
     const result = await call("heliyos_workers_tools_list", {});
     const text = expectOk(result);
     expect(text).toContain("3 tools");
-    expect(text).toContain("send_email (action, communicate, gmail): Send email");
+    expect(text).toContain("send_email (action, communicate, mailbox): Send email");
     expect(text).not.toContain("generate_final_response");
     const sc = result.structuredContent as Structured;
     expect(sc.tools.map((t: any) => t.name)).toEqual(["search_records", "update_record", "send_email"]);
-    expect(sc.tools[2]).toMatchObject({ name: "send_email", source: "action", risk: "communicate", provider: "gmail", action_id: ACTION_IDS.sendEmail });
+    expect(sc.tools[2]).toMatchObject({ name: "send_email", source: "action", risk: "communicate", provider: "mailbox", action_id: ACTION_IDS.sendEmail });
     expect(sc.tools[0]).not.toHaveProperty("input");
 
     const detailed = (await call("heliyos_workers_tools_list", { source: "builtin", search: "find", response_format: "detailed" })).structuredContent as Structured;
     expect(detailed.tools).toHaveLength(1);
     expect(detailed.tools[0]).toMatchObject({ name: "search_records", input: { type: "object" } });
 
-    const gmail = (await call("heliyos_workers_tools_list", { provider: "gmail" })).structuredContent as Structured;
-    expect(gmail.tools.map((t: any) => t.name)).toEqual(["send_email"]);
+    const mailbox = (await call("heliyos_workers_tools_list", { provider: "mailbox" })).structuredContent as Structured;
+    expect(mailbox.tools.map((t: any) => t.name)).toEqual(["send_email"]);
   });
 });
