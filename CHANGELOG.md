@@ -8,12 +8,17 @@ All notable changes to `@heliyos/heliyos-mcp` are recorded here. The format foll
 
 - Tool descriptions use Heliyos's own names for the services behind a trigger or tool, the values the Heliyos API now returns: `heliyos_triggers_list` describes trigger sources as `mailbox`, `meetings` and `connector`, and `heliyos_workers_tools_list` describes providers (and its `provider` filter) as `mailbox`, `google-drive`, `onedrive`, `hubspot`, `web`, `web-research` and `builtin`.
 - The bundled OpenAPI documents are synced with the current Heliyos API (mailbox and connector sign-in routes, realtime routes).
+- The bundled auth OpenAPI document is synced again: one-time signup and password-reset tokens travel in the JSON body (`POST /v1/auth/signups/lookup`, `/signups/complete`, `/signups/join`, `/password-resets/confirm`), so the token-in-path routes are gone, and `GET /v1/auth/sessions/current` is listed. No tool calls these routes.
 
 ### Fixed
 
 - The server re-executes itself on the newest Node 20+ it can find when a client starts it with an older Node (a version manager's default, for example), instead of failing before the MCP handshake; it explains what to install when none exists.
 - `--version` prints the package version without starting a server, so `npx -y @heliyos/heliyos-mcp --version` warms the npx cache before a client's first start.
 - The Claude Code install documentation passes the API key with `--config`; the CLI does not prompt for it.
+
+### Security
+
+- Requests to the Heliyos API no longer follow redirects, like file uploads already did. A redirect fails the call with a `NETWORK` error, so the API key and request body are only ever sent to `HELIYOS_BASE_URL`.
 
 ## [1.0.0]
 
