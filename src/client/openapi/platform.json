@@ -3225,6 +3225,12 @@
                   "isHiddenField": {
                     "type": "boolean"
                   },
+                  "isReadOnly": {
+                    "type": "boolean"
+                  },
+                  "isVisibleOnlyInPage": {
+                    "type": "boolean"
+                  },
                   "required": {
                     "type": "boolean"
                   },
@@ -3582,6 +3588,12 @@
                     "type": "boolean"
                   },
                   "isHiddenField": {
+                    "type": "boolean"
+                  },
+                  "isReadOnly": {
+                    "type": "boolean"
+                  },
+                  "isVisibleOnlyInPage": {
                     "type": "boolean"
                   },
                   "required": {
