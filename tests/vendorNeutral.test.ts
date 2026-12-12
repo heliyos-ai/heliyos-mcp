@@ -52,9 +52,10 @@ describe("the vendor deny-list", () => {
 });
 
 describe("the bundled OpenAPI documents and the generated client", () => {
-  for (const file of ["../src/client/openapi/platform.json", "../src/client/openapi/auth.json", "../src/client/generated.ts"]) {
-    it(`${file.replace("../", "")} names no supplier`, () => {
-      const lines = readFileSync(fileURLToPath(new URL(file, import.meta.url)), "utf8").split("\n");
+  // Repo-relative paths, used as the test names and resolved from the repo root.
+  for (const file of ["src/client/openapi/platform.json", "src/client/openapi/auth.json", "src/client/generated.ts"]) {
+    it(`${file} names no supplier`, () => {
+      const lines = readFileSync(fileURLToPath(new URL(`../${file}`, import.meta.url)), "utf8").split("\n");
       const hits = lines.flatMap((line, i) => vendorHits(line).map((hit) => `${i + 1}: ${hit}`));
       expect(hits).toEqual([]);
     });
