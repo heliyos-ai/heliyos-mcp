@@ -4,6 +4,12 @@ All notable changes to `@heliyos/heliyos-mcp` are recorded here. The format foll
 
 ## [Unreleased]
 
+## [1.1.1]
+
+### Fixed
+
+- The npm version badge in the README shows this package's version. It pointed to a package name that does not exist.
+
 ## [1.1.0]
 
 ### Added
@@ -45,5 +51,6 @@ First public release.
 - Request validation against the Heliyos OpenAPI documents before anything is sent, keyset and page cursors with one `next_cursor` convention, a 120 second tool budget with one retry on rate limiting, and redaction of credentials from every result.
 
 [Unreleased]: https://github.com/heliyos-ai/heliyos-mcp/compare/v1.0.0...HEAD
+[1.1.1]: https://www.npmjs.com/package/@heliyos/heliyos-mcp/v/1.1.1
 [1.1.0]: https://www.npmjs.com/package/@heliyos/heliyos-mcp/v/1.1.0
 [1.0.0]: https://github.com/heliyos-ai/heliyos-mcp/releases/tag/v1.0.0
