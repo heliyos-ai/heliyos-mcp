@@ -10,6 +10,8 @@
  * Error messages never include the key itself.
  */
 
+import { trimTrailingSlashes } from "./util.js";
+
 /** The Heliyos API address used when no other base URL is configured. */
 export const DEFAULT_BASE_URL = "https://api-prod.heliyos.ai";
 const API_KEY_PREFIX = "heliyos_";
@@ -77,5 +79,5 @@ function parseBaseUrl(raw: string | undefined): string {
   if (url.search || url.hash || url.username || url.password) {
     throw new ConfigError("HELIYOS_BASE_URL must not contain credentials, a query string or a fragment.");
   }
-  return `${url.origin}${url.pathname}`.replace(/\/+$/, "");
+  return trimTrailingSlashes(`${url.origin}${url.pathname}`);
 }

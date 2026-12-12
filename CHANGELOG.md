@@ -30,6 +30,7 @@ All notable changes to `@heliyos/heliyos-mcp` are recorded here. The format foll
 
 ### Security
 
+- Trailing slashes are trimmed from `HELIYOS_BASE_URL` without a regular expression, so an unusual value can no longer make startup slow (CodeQL `js/polynomial-redos`).
 - Requests to the Heliyos API no longer follow redirects, like file uploads already did. A redirect fails the call with a `NETWORK` error, so the API key and request body are only ever sent to `HELIYOS_BASE_URL`.
 
 ## [1.0.0]

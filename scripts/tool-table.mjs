@@ -36,7 +36,9 @@ export const GROUPS = [
 ];
 
 const kindOf = ({ annotations: a }) => (a.readOnlyHint ? "read" : a.destructiveHint ? "destructive" : "write");
-const cell = (text) => String(text).replace(/\|/g, "\\|").replace(/\s+/g, " ").trim();
+// Backslashes first, then pipes, so an escape in the text can never cancel the pipe escape (CodeQL js/incomplete-sanitization).
+const cell = (text) =>
+  String(text).replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\s+/g, " ").trim();
 
 /**
  * Markdown for the stable tools plus the experimental extras.

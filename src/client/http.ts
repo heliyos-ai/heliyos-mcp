@@ -11,7 +11,7 @@
  *   it never carries the API key, and its URL never appears in errors.
  */
 import { registerSecret } from "../secrets.js";
-import { isRecord } from "../util.js";
+import { isRecord, trimTrailingSlashes } from "../util.js";
 import { PACKAGE_VERSION } from "../version.js";
 
 /** The error codes the client raises. Known codes are listed; any other string is allowed for codes the API adds later. */
@@ -105,7 +105,7 @@ const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(r
  * and turns error responses into HeliyosApiError. The key is registered for redaction.
  */
 export function createClient(options: ClientOptions): HeliyosClient {
-  const baseUrl = options.baseUrl.replace(/\/+$/, "");
+  const baseUrl = trimTrailingSlashes(options.baseUrl);
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const sleep = options.sleep ?? defaultSleep;
