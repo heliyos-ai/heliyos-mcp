@@ -45,6 +45,24 @@ describe("heliyos_tasks_list", () => {
     expect(sc.next_cursor).toBe("t2");
   });
 
+  it("filters by assignee id, with the status", async () => {
+    const USER_ID = "64b7f0c2a1b2c3d4e5f60799";
+    let url: URL | undefined;
+    api.use(
+      http.get(`${P}/tasks`, ({ request }) => {
+        url = new URL(request.url);
+        return ok([task]);
+      })
+    );
+    expectOk(await call("heliyos_tasks_list", { assignee_id: USER_ID, status: "backlog" }));
+    expect(JSON.parse(url!.searchParams.get("filters")!)).toEqual({
+      filters: [
+        { field: "status", operator: "equals", value: "backlog" },
+        { field: "assignedUser.id", operator: "equals", value: USER_ID },
+      ],
+    });
+  });
+
   it("detailed shows a links column of linked record names with their ids", async () => {
     const linked = {
       ...task,

@@ -6,6 +6,8 @@ import { serveStdio, StdioServerTransport } from "@modelcontextprotocol/server/s
 import { createClient } from "../client/http.js";
 import { ConfigError, loadConfig } from "../config.js";
 import { createServer } from "../index.js";
+import { startUpdateCheck } from "../updates.js";
+import { PACKAGE_VERSION } from "../version.js";
 
 /** Reads the configuration from the environment and serves until the client disconnects. */
 export function main(): void {
@@ -29,4 +31,7 @@ export function main(): void {
     transport: new StdioServerTransport(),
     onerror: (error) => process.stderr.write(`heliyos-mcp: ${error.message}\n`),
   });
+
+  // In the background: never delays the handshake or a tool, never fails one.
+  if (config.updateCheck) void startUpdateCheck({ current: PACKAGE_VERSION });
 }

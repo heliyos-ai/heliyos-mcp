@@ -37,6 +37,7 @@ describe("loadConfig", () => {
       apiKey: VALID_KEY,
       baseUrl: "https://api-prod.heliyos.ai",
       experimental: false,
+      updateCheck: true,
     });
   });
 
@@ -71,5 +72,16 @@ describe("loadConfig", () => {
     for (const value of ["", "0", "false", "no"]) {
       expect(loadConfig({ HELIYOS_API_KEY: VALID_KEY, HELIYOS_MCP_EXPERIMENTAL: value }).experimental).toBe(false);
     }
+  });
+
+  it("checks for updates unless HELIYOS_MCP_UPDATE_CHECK turns it off, or in CI, or with NO_UPDATE_NOTIFIER", () => {
+    for (const value of ["", "1", "true", "yes"]) {
+      expect(loadConfig({ HELIYOS_API_KEY: VALID_KEY, HELIYOS_MCP_UPDATE_CHECK: value }).updateCheck).toBe(true);
+    }
+    for (const value of ["0", "false", "NO", "off"]) {
+      expect(loadConfig({ HELIYOS_API_KEY: VALID_KEY, HELIYOS_MCP_UPDATE_CHECK: value }).updateCheck).toBe(false);
+    }
+    expect(loadConfig({ HELIYOS_API_KEY: VALID_KEY, CI: "true" }).updateCheck).toBe(false);
+    expect(loadConfig({ HELIYOS_API_KEY: VALID_KEY, NO_UPDATE_NOTIFIER: "1" }).updateCheck).toBe(false);
   });
 });

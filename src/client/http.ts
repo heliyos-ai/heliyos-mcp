@@ -6,11 +6,12 @@
  * - Error bodies `{ error: { code, message, details? } }` become HeliyosApiError.
  * - Network failures, timeouts and non-JSON bodies become HeliyosApiError("NETWORK").
  * - A 429 is retried exactly once after Retry-After (capped at 30 s, 2 s if absent).
+ * - Redirects are never followed (`redirect: "error"`), so the key only goes to the base URL.
  * - `putPresigned` is the one request to another host (a presigned storage URL):
  *   it never carries the API key, and its URL never appears in errors.
  */
 import { registerSecret } from "../secrets.js";
-import { isRecord } from "../util.js";
+import { isRecord, trimTrailingSlashes } from "../util.js";
 import { PACKAGE_VERSION } from "../version.js";
 
 /** The error codes the client raises. Known codes are listed; any other string is allowed for codes the API adds later. */
@@ -104,7 +105,7 @@ const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(r
  * and turns error responses into HeliyosApiError. The key is registered for redaction.
  */
 export function createClient(options: ClientOptions): HeliyosClient {
-  const baseUrl = options.baseUrl.replace(/\/+$/, "");
+  const baseUrl = trimTrailingSlashes(options.baseUrl);
   const fetchImpl = options.fetchImpl ?? globalThis.fetch;
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const sleep = options.sleep ?? defaultSleep;
@@ -117,7 +118,9 @@ export function createClient(options: ClientOptions): HeliyosClient {
 
   const request = async (method: string, path: string, opts: RequestOptions = {}): Promise<Envelope> => {
     const url = buildUrl(baseUrl, path, opts.query);
-    const init: RequestInit = { method, headers: { ...headers } };
+    // redirect "error": the bearer key and the body go to HELIYOS_BASE_URL only, never to a host
+    // (or an http URL) the API answers with in a Location header.
+    const init: RequestInit = { method, headers: { ...headers }, redirect: "error" };
     if (opts.body !== undefined) {
       init.headers = { ...headers, "Content-Type": "application/json" };
       init.body = JSON.stringify(opts.body);
@@ -237,8 +240,18 @@ function discardBody(response: Response): void {
 function describeCause(err: unknown): string {
   if (!(err instanceof Error)) return "network error";
   const cause = (err as Error & { cause?: unknown }).cause;
+  if (isRedirectRefusal(cause)) return "the server answered with a redirect, which is never followed";
   const code = cause && typeof cause === "object" && "code" in cause ? String((cause as { code: unknown }).code) : undefined;
   return code ? `${err.message} (${code})` : err.message || "network error";
+}
+
+/**
+ * True when fetch rejected because of `redirect: "error"`. Node's fetch (undici) sets the cause to
+ * an Error("unexpected redirect"); some fetch implementations use the bare string.
+ */
+function isRedirectRefusal(cause: unknown): boolean {
+  const text = cause instanceof Error ? cause.message : typeof cause === "string" ? cause : "";
+  return text === "unexpected redirect";
 }
 
 /** Retry-After as delta-seconds or an HTTP date; capped at 30 s; 2 s when absent or invalid. */

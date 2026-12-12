@@ -24,8 +24,14 @@ const triggerCatalogOut = z.object({
   label: z.string().optional(),
   description: z.string().optional(),
   object_type: z.string().optional().describe("What the event is about: company, people, deals, task, note, interaction, ..."),
-  source: z.string().optional().describe("Who raises it: platform, internal, nylas, recall, typeform, composio, ..."),
-  integration: z.string().optional().describe("The connected app that delivers it, when one does (for example gmail)."),
+  source: z
+    .string()
+    .optional()
+    .describe(
+      "Who raises it: platform, internal, mailbox (the connected email and calendar), meetings (the meeting recorder), " +
+        "connector (a connected app), typeform, ..."
+    ),
+  integration: z.string().optional().describe("The connected app that delivers it, when one does (for example Gmail)."),
   selects_attributes: z.boolean().optional().describe("true: the trigger watches chosen fields (configured in the web app)."),
 });
 /** The TypeScript type of one worker trigger in tool output, inferred from triggerCatalogOut. */
@@ -34,7 +40,8 @@ export type TriggerCatalogOut = z.infer<typeof triggerCatalogOut>;
 function triggerCatalogOf(raw: Record<string, unknown>): TriggerCatalogOut | undefined {
   const name = stringOf(raw.name);
   if (!name) return undefined;
-  const integration = isRecord(raw.integration) ? (stringOf(raw.integration.provider) ?? stringOf(raw.integration.name)) : stringOf(raw.integration);
+  // The platform answers `integration: {title, iconSrc?, connected}` for a trigger an app delivers.
+  const integration = isRecord(raw.integration) ? stringOf(raw.integration.title) : undefined;
   return {
     name,
     kind: stringOf(raw.kind) ?? "event",
@@ -82,7 +89,13 @@ const workerToolOut = z.object({
   description: z.string().optional(),
   source: z.string().describe("builtin (a Heliyos tool) or action (a connected integration's action)."),
   risk: z.string().optional().describe("read, write_crm, communicate, schedule_meeting, external or schedule."),
-  provider: z.string().optional().describe("action only: the integration, for example gmail, hubspot, google_drive."),
+  provider: z
+    .string()
+    .optional()
+    .describe(
+      "Who provides it: mailbox, google-drive, onedrive or hubspot (a connected app), web or web-research (Heliyos's web " +
+        "research), builtin (Heliyos itself)."
+    ),
   action_id: z.string().optional().describe("action only: the action's id."),
   common: z.boolean().optional().describe("true: a tool most workers should have."),
   input: z.record(z.string(), z.unknown()).optional().describe("Detailed only: the tool's input JSON schema."),
@@ -220,7 +233,13 @@ export function catalogTools({ client }: ToolContext): ToolSpec[] {
       "Returns every tool in one page. Returns structuredContent {tools:[{name, label, description, source, risk, provider}]}.",
     input: z.strictObject({
       source: z.enum(TOOL_SOURCES).optional().describe("Only Heliyos's own tools (builtin) or only integration actions (action)."),
-      provider: z.string().trim().min(1).max(100).optional().describe("Only one integration's actions, for example gmail or hubspot."),
+      provider: z
+        .string()
+        .trim()
+        .min(1)
+        .max(100)
+        .optional()
+        .describe("Only one provider's tools, for example mailbox, hubspot or google-drive."),
       search: z.string().trim().min(1).max(200).optional().describe("Plain words matched against names, labels and descriptions."),
       response_format: responseFormat("name, label, description, source and risk", "each tool's input schema too"),
     }),

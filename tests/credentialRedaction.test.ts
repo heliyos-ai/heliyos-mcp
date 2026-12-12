@@ -1,5 +1,5 @@
 /**
- * No credential (Nylas/OAuth token, grant id, API key, key hash) reaches an MCP
+ * No credential (mailbox provider or OAuth token, grant id, API key, key hash) reaches an MCP
  * client, whatever a backend response carries. Every tool result goes through
  * redactToolOutput in defineTool.
  */
@@ -9,7 +9,7 @@ import { isCredentialKey, redactCredentials, redactToolOutput, REDACTED } from "
 import { expectOk, useMockApi } from "./helpers/harness.js";
 import { ok, P, RECORD_IDS } from "./helpers/platform.js";
 
-const SECRETS = ["nylas_at_1234567", "nylas_key_456789", "grant-7890abcd", "conn-12345678", "hash-abcdef12"];
+const SECRETS = ["mbx_at_1234567", "mbx_key_456789", "grant-7890abcd", "conn-12345678", "hash-abcdef12"];
 const creds = {
   accessToken: SECRETS[0],
   apiKey: SECRETS[1],
@@ -67,7 +67,7 @@ describe("tool output end to end", () => {
         organizationUUID: "org",
       },
       originalVersion: { ...creds, grantSyncStatus: "FAILED" },
-      updatedVersion: { ...creds, accessToken: "nylas_at_NEWVALUE", grantSyncStatus: "SYNCED" },
+      updatedVersion: { ...creds, accessToken: "mbx_at_NEWVALUE", grantSyncStatus: "SYNCED" },
       changeSummary: `Updated {"accessToken": "${SECRETS[0]}"}`,
     };
     api.use(http.get(`${P}/records/${ID}/events`, () => ok([event], { pagination: { limit: 20 } })));
@@ -77,7 +77,7 @@ describe("tool output end to end", () => {
       const text = expectOk(result);
       const everything = text + JSON.stringify(result.structuredContent ?? {});
       expect(leaks(everything)).toEqual([]);
-      expect(everything).not.toContain("nylas_at_NEWVALUE");
+      expect(everything).not.toContain("mbx_at_NEWVALUE");
       expect(text).toContain("Rep");
     }
   });

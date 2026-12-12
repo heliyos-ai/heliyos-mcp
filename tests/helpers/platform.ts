@@ -146,7 +146,7 @@ export const jane = {
 export const triggerCatalog = [
   { name: "task.created", kind: "event", source: "platform", objectType: "task", label: "Task created", description: "A task was created." },
   { name: "deal.updated", kind: "event", source: "platform", objectType: "deals", label: "Deal updated", description: "A deal's stage, amount or fields changed." },
-  { name: "email.received", kind: "event", source: "nylas", objectType: "interaction", label: "Email received", integration: { provider: "gmail" } },
+  { name: "email.received", kind: "event", source: "mailbox", objectType: "interaction", label: "Email received", provider: "mailbox", integration: { title: "Gmail", connected: true } },
   { name: "company.attribute_updated", kind: "event", source: "platform", objectType: "company", label: "Company attribute changed", selectsAttributes: true },
   { name: "mention", kind: "mention", label: "Mentioned in chat" },
   { name: "schedule", kind: "schedule", label: "On a schedule" },
@@ -159,7 +159,7 @@ export const workerToolCatalog = [
   { name: "search_records", description: "Find records.", risk: "read", source: "builtin", action_id: null, common: true, is_internal: true, is_hidden: false, input: { type: "object" } },
   { name: "update_record", description: "Change a record.", risk: "write_crm", source: "builtin", action_id: null, is_internal: true, is_hidden: false },
   { name: "generate_final_response", description: "Plumbing.", risk: "read", source: "builtin", is_internal: true, is_hidden: true },
-  { name: "send_email", description: "Send an email from the connected mailbox.", risk: "communicate", source: "action", action_id: ACTION_IDS.sendEmail, provider: "gmail", display_name: "Send email", is_internal: false, is_hidden: false },
+  { name: "send_email", description: "Send an email from the connected mailbox.", risk: "communicate", source: "action", action_id: ACTION_IDS.sendEmail, provider: "mailbox", display_name: "Send email", is_internal: false, is_hidden: false },
 ];
 
 export const catalogHandlers = () => [

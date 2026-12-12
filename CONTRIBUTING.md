@@ -37,7 +37,7 @@ src/
   format/             text rendering that keeps results inside client size limits
   secrets.ts          redaction so no credential ever reaches a tool result
 scripts/              codegen, README table, version bump, prepublish checks
-skills/heliyos/       the agent skill shipped with the Claude Code plugin
+skills/               the agent skills shipped with the Claude Code plugin: heliyos (entry) and heliyos-<module>
 tests/                vitest suites, msw fixtures, the tool contract snapshot
 ```
 
@@ -59,7 +59,7 @@ tests/                vitest suites, msw fixtures, the tool contract snapshot
 3. Write the input schema with zod and a description on every field, an output schema for `structuredContent`, and a `description` that says when to use the tool, what it returns and which tool to use instead when this one does not fit.
 4. Choose annotations from `src/tools/common.ts`: `READ_ONLY`, `CREATES`, `UPDATES`, `REPLACES`, `DESTROYS`, `STARTS_RUN` or `DECIDES`.
 5. Add tests in `tests/tools/`, then run `npm run readme:tools` and `npm run test:update-tool-snapshot` and commit the generated changes.
-6. If the agent should know when to reach for it, update `skills/heliyos/SKILL.md`.
+6. Document the tool in its module skill, `skills/heliyos-<module>/SKILL.md`, under a `### \`tool_name\`` heading: when to use it, how to call it and what to watch out for. A destructive tool also goes under that skill's `## Care` and in `skills/heliyos/SKILL.md`'s `## Care`. The manifests test fails until it is documented.
 7. Add the tool to `scripts/tool-table.mjs` groups if no group pattern claims it; the README check fails otherwise.
 
 ## Updating the API client

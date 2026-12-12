@@ -4,21 +4,27 @@
  *   HELIYOS_API_KEY           required, an organization API key (`heliyos_...`)
  *   HELIYOS_BASE_URL          optional, defaults to https://api-prod.heliyos.ai
  *   HELIYOS_MCP_EXPERIMENTAL  optional, "1"/"true"/"yes" enables experimental tools
+ *   HELIYOS_MCP_UPDATE_CHECK  optional, "0"/"false"/"no"/"off" turns off the daily update check (updates.ts);
+ *                             it is also off when CI or NO_UPDATE_NOTIFIER is set
  *
  * Error messages never include the key itself.
  */
+
+import { trimTrailingSlashes } from "./util.js";
 
 /** The Heliyos API address used when no other base URL is configured. */
 export const DEFAULT_BASE_URL = "https://api-prod.heliyos.ai";
 const API_KEY_PREFIX = "heliyos_";
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "[::1]"]);
 const TRUTHY = new Set(["1", "true", "yes", "on"]);
+const FALSY = new Set(["0", "false", "no", "off"]);
 
-/** The settings the server runs with: the API key, the API base URL and whether experimental tools are on. */
+/** The settings the server runs with: the API key, the API base URL, whether experimental tools are on and whether to check for updates. */
 export interface Config {
   apiKey: string;
   baseUrl: string;
   experimental: boolean;
+  updateCheck: boolean;
 }
 
 /** A configuration problem the user can fix; its message is safe to print. */
@@ -45,6 +51,10 @@ export function loadConfig(env: Env = process.env): Config {
     apiKey,
     baseUrl: parseBaseUrl(env.HELIYOS_BASE_URL),
     experimental: TRUTHY.has((env.HELIYOS_MCP_EXPERIMENTAL ?? "").trim().toLowerCase()),
+    updateCheck:
+      !FALSY.has((env.HELIYOS_MCP_UPDATE_CHECK ?? "").trim().toLowerCase()) &&
+      !(env.CI ?? "").trim() &&
+      !(env.NO_UPDATE_NOTIFIER ?? "").trim(),
   };
 }
 
@@ -69,5 +79,5 @@ function parseBaseUrl(raw: string | undefined): string {
   if (url.search || url.hash || url.username || url.password) {
     throw new ConfigError("HELIYOS_BASE_URL must not contain credentials, a query string or a fragment.");
   }
-  return `${url.origin}${url.pathname}`.replace(/\/+$/, "");
+  return trimTrailingSlashes(`${url.origin}${url.pathname}`);
 }

@@ -1,6 +1,6 @@
 {
   "name": "heliyos",
-  "version": "1.0.5",
+  "version": "1.1.0",
   "description": "Heliyos, the AI operating system for revenue, for your agent: customer records, notes, tasks, Scouts, reviews, knowledge and AI workers.",
   "author": {
     "name": "Heliyos"
@@ -20,7 +20,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@heliyos/heliyos-mcp"
+        "@heliyos/heliyos-mcp@latest"
       ],
       "env": {
         "HELIYOS_API_KEY": "${HELIYOS_API_KEY}"

@@ -26,9 +26,9 @@ export function redactSecrets(text: string): string {
 // Credential fields in tool output
 //
 // Every tool result passes through `redactToolOutput` (tools/define.ts) and
-// every resource through `redactCredentials` (resources.ts), so no Nylas or
-// OAuth token, grant id, API key or key hash reaches a client even if a
-// backend response carries one.
+// every resource through `redactCredentials` (resources.ts), so no mailbox
+// provider or OAuth token, grant id, connection id, API key or key hash
+// reaches a client even if a backend response carries one.
 //
 // Deliberately narrower than the API's own log redaction: `signature`, `card`,
 // `pin`, `session` are real CRM fields and stay. The key list mirrors the one

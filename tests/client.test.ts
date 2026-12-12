@@ -197,6 +197,61 @@ describe("createClient", () => {
     await expect(client.get("https://evil.example.com/steal")).rejects.toThrow(/path/i);
     await expect(client.get("//evil.example.com/steal")).rejects.toThrow(/path/i);
   });
+
+  it("does not follow a redirect from the API, so the key never reaches another host", async () => {
+    let followed = false;
+    server.use(
+      http.get(ORG_URL, () => new HttpResponse(null, { status: 302, headers: { Location: "https://evil.example.com/steal" } })),
+      http.get("https://evil.example.com/steal", () => {
+        followed = true;
+        return ok({ stolen: true });
+      })
+    );
+    const client = createClient({ baseUrl: BASE, apiKey: KEY });
+    const err = await rejectionOf(client.get("/v1/platform/organization"));
+
+    expect(followed).toBe(false);
+    expect(err.code).toBe("NETWORK");
+    expect(err.status).toBe(0);
+    expect(err.message).toBe("GET /v1/platform/organization failed: the server answered with a redirect, which is never followed");
+    expect(err.message).not.toContain(KEY);
+  });
+
+  it("does not follow a same-host redirect either", async () => {
+    let followed = false;
+    server.use(
+      http.get(ORG_URL, () => new HttpResponse(null, { status: 301, headers: { Location: `${BASE}/v1/platform/moved` } })),
+      http.get(`${BASE}/v1/platform/moved`, () => {
+        followed = true;
+        return ok({});
+      })
+    );
+    const client = createClient({ baseUrl: BASE, apiKey: KEY });
+    const err = await rejectionOf(client.get("/v1/platform/organization"));
+
+    expect(followed).toBe(false);
+    expect(err.code).toBe("NETWORK");
+  });
+
+  it("asks fetch to refuse redirects on every verb, the 429 retry included", async () => {
+    const modes: Array<RequestInit["redirect"]> = [];
+    let calls = 0;
+    const fetchImpl = (async (_url: string, init?: RequestInit) => {
+      modes.push(init?.redirect);
+      calls += 1;
+      if (calls === 1) return new Response(null, { status: 429, headers: { "Retry-After": "0" } });
+      return new Response(JSON.stringify({ meta: {}, data: null }), { status: 200 });
+    }) as typeof fetch;
+    const client = createClient({ baseUrl: BASE, apiKey: KEY, fetchImpl, sleep: async () => {} });
+
+    await client.get("/v1/platform/organization");
+    await client.post("/v1/platform/notes", { body: {} });
+    await client.put("/v1/platform/notes/1", { body: {} });
+    await client.patch("/v1/platform/notes/1", { body: {} });
+    await client.delete("/v1/platform/notes/1");
+
+    expect(modes).toEqual(["error", "error", "error", "error", "error", "error"]);
+  });
 });
 
 describe("retryAfterMs", () => {

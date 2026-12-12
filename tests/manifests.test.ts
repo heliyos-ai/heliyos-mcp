@@ -3,9 +3,10 @@
  * portable Agent Plugins files, the Cursor plugin, the MCP registry
  * server.json and glama.json. Schemas are pinned copies in tests/fixtures.
  */
+import { readdirSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { listToolSpecs } from "../src/index.js";
-import { readRepoJson, readRepoText, repoExists, schemaErrors } from "./helpers/repo.js";
+import { readRepoJson, readRepoText, repoExists, repoPath, schemaErrors } from "./helpers/repo.js";
 
 const pkg = readRepoJson("package.json");
 const PLACEHOLDER = /\$\{([^}]+)\}/g;
@@ -40,7 +41,7 @@ describe("Claude Code plugin and marketplace", () => {
   it("runs the npm package over stdio with the key from ${user_config.api_key}", () => {
     const server = mcp.mcpServers.heliyos;
     expect(server.command).toBe("npx");
-    expect(server.args).toEqual(["-y", pkg.name]);
+    expect(server.args).toEqual(["-y", `${pkg.name}@latest`]);
     expect(server.env.HELIYOS_API_KEY).toBe("${user_config.api_key}");
     expect(server.env.HELIYOS_BASE_URL).toBe("${user_config.base_url}");
   });
@@ -108,7 +109,7 @@ describe("portable Agent Plugins manifests (plugin.json, mcp.json)", () => {
 
   it("names the same plugin and runs the npm package over stdio without embedding a secret", () => {
     expect(plugin.name).toBe("heliyos");
-    expect(mcp.mcpServers.heliyos).toEqual({ type: "stdio", command: "npx", args: ["-y", pkg.name] });
+    expect(mcp.mcpServers.heliyos).toEqual({ type: "stdio", command: "npx", args: ["-y", `${pkg.name}@latest`] });
   });
 });
 
@@ -120,7 +121,7 @@ describe("Cursor plugin", () => {
     const server = plugin.mcpServers.heliyos;
     expect(server.type).toBe("stdio");
     expect(server.command).toBe("npx");
-    expect(server.args).toEqual(["-y", pkg.name]);
+    expect(server.args).toEqual(["-y", `${pkg.name}@latest`]);
     expect(server.env.HELIYOS_API_KEY).toBe("${HELIYOS_API_KEY}");
     for (const name of placeholders(plugin.mcpServers)) expect(Object.keys(plugin.variables.properties)).toContain(name);
     expect(plugin.variables.type).toBe("object");
@@ -180,7 +181,11 @@ describe("skills/heliyos/SKILL.md", () => {
   it("only names tools that exist, and covers each tool family", () => {
     const known = new Set(listToolSpecs({ experimental: true }).map((t) => t.name));
     const named = new Set([...skill.matchAll(/\bheliyos_[a-z_]+\b/g)].map((m) => m[0]));
-    for (const name of named) expect(known, name).toContain(name);
+    for (const name of named) {
+      // A family wildcard (`heliyos_records_*`) must match at least one tool.
+      if (name.endsWith("_")) expect([...known].some((k) => k.startsWith(name)), `${name}*`).toBe(true);
+      else expect(known, name).toContain(name);
+    }
     for (const family of ["heliyos_records_lookup", "heliyos_notes_create", "heliyos_tasks_create", "heliyos_signals_list", "heliyos_ask", "heliyos_runs_get"]) {
       expect(named, family).toContain(family);
     }
@@ -195,5 +200,57 @@ describe("skills/heliyos/SKILL.md", () => {
 
   it("has no em dashes", () => {
     expect(skill).not.toContain("\u2014");
+  });
+});
+
+describe("module skills (skills/heliyos-*/SKILL.md)", () => {
+  const tools = listToolSpecs({ experimental: true });
+  const known = new Set(tools.map((t) => t.name));
+  const dirs = readdirSync(repoPath("skills"), { withFileTypes: true })
+    .filter((d) => d.isDirectory() && d.name.startsWith("heliyos-"))
+    .map((d) => d.name);
+  const skills = dirs.map((dir) => ({ dir, text: readRepoText(`skills/${dir}/SKILL.md`) }));
+  /** The tools a skill documents: one `### \`heliyos_...\`` section each. */
+  const homed = (text: string) => [...text.matchAll(/^### `(heliyos_[a-z_]+)`$/gm)].map((m) => m[1] as string);
+
+  it("exist, one per module", () => {
+    expect(dirs.length).toBeGreaterThanOrEqual(10);
+  });
+
+  it.each(dirs)("%s has frontmatter naming its folder and a description, and no em dashes", (dir) => {
+    const text = readRepoText(`skills/${dir}/SKILL.md`);
+    const front = /^---\n([\s\S]*?)\n---\n/.exec(text)?.[1] ?? "";
+    expect(front).toMatch(new RegExp(`^name: ${dir}$`, "m"));
+    expect(front).toMatch(/^description: Use when .{60,}$/m);
+    expect(front, "a colon and space would break the YAML").not.toMatch(/^description: .*: /m);
+    expect(text).not.toContain("\u2014");
+  });
+
+  it("document every tool exactly once, and name only tools that exist", () => {
+    const homes = new Map<string, string[]>();
+    for (const { dir, text } of skills) {
+      for (const name of homed(text)) homes.set(name, [...(homes.get(name) ?? []), dir]);
+      for (const m of text.matchAll(/\bheliyos_[a-z_]+\b/g)) {
+        if (m[0].endsWith("_")) expect([...known].some((k) => k.startsWith(m[0])), `${dir} names ${m[0]}*`).toBe(true);
+        else expect(known, `${dir} names ${m[0]}`).toContain(m[0]);
+      }
+    }
+    for (const name of known) expect(homes.get(name), name).toHaveLength(1);
+  });
+
+  it("list each destructive tool they document under Care", () => {
+    for (const { dir, text } of skills) {
+      const care = text.slice(text.indexOf("## Care"));
+      expect(text, dir).toContain("## Care");
+      for (const name of homed(text)) {
+        const spec = tools.find((t) => t.name === name)!;
+        if (spec.annotations.destructiveHint) expect(care, `${dir}: ${name}`).toContain(`\`${name}\``);
+      }
+    }
+  });
+
+  it("are each routed to from the heliyos entry skill", () => {
+    const entry = readRepoText("skills/heliyos/SKILL.md");
+    for (const dir of dirs) expect(entry, dir).toContain(`\`${dir}\``);
   });
 });

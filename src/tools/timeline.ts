@@ -1,9 +1,11 @@
 /**
- * Timeline: what happened on a record. Three reads: the AI-written timeline
- * (listRecordTimeline), the audit trail of changes (listRecordEvents), and the
- * emails and meetings (listInteractions).
+ * Timeline: what happened on a record. The AI-written timeline
+ * (listRecordTimeline), the audit trail of changes (listRecordEvents), the
+ * emails and meetings (listInteractions, getInteraction) and a meeting's
+ * transcript (getInteraction's transcript, paged by turn).
  */
 import * as z from "zod/v4";
+import { HeliyosApiError } from "../client/http.js";
 import { callOperation, expectArray } from "../client/operations.js";
 import { clip, fitBlocks, formatValue, MAX_TEXT_CHARS } from "../format/text.js";
 import { isRecord } from "../util.js";
@@ -156,9 +158,29 @@ const interactionOut = z.object({
   sentiment: z.string().optional(),
   record_ids: z.array(z.string()).describe("Records this interaction is linked to."),
   participants: z.array(z.string()).optional().describe("Detailed only: email addresses involved."),
-  next_steps: z.string().optional().describe("Detailed only."),
+  next_steps: z.string().optional().describe("Detailed only: the organization's own action items, one per line."),
+  key_takeaways: z.string().optional().describe("Detailed only, meetings: the points that need attention, one per line."),
+  meeting_status: z
+    .string()
+    .optional()
+    .describe("Meetings only: NOT_STARTED, IN_PROGRESS, ANALYSING, COMPLETED, RECORDING_NOT_PERMITTED, ABANDONED, ERROR or CANCELLED."),
+  transcript_turns: z
+    .number()
+    .int()
+    .optional()
+    .describe("Meetings only: how many speaker turns the stored transcript has. Read them with heliyos_interactions_transcript."),
 });
 type InteractionOut = z.infer<typeof interactionOut>;
+
+/**
+ * Analysis text the platform stores either as one string or as a list of
+ * points (nextSteps is a list): the points one per line, undefined when empty.
+ */
+function pointsOf(value: unknown): string | undefined {
+  if (!Array.isArray(value)) return stringOf(value);
+  const points = value.map(stringOf).filter((p): p is string => p !== undefined);
+  return points.length ? points.join("\n") : undefined;
+}
 
 const unixToIso = (seconds: number | undefined) =>
   seconds !== undefined ? new Date(seconds * (seconds < 1e12 ? 1000 : 1)).toISOString() : undefined;
@@ -184,7 +206,10 @@ function interactionOf(raw: Record<string, unknown>, detailed: boolean): Interac
   ];
   const summary = stringOf(raw.summary);
   const sentiment = stringOf(raw.sentiment);
-  const nextSteps = stringOf(raw.nextSteps) ?? stringOf(raw.keyTakeaways);
+  const nextSteps = pointsOf(raw.nextSteps);
+  const keyTakeaways = pointsOf(raw.keyTakeaways) ?? pointsOf(raw.takeaways);
+  const meetingStatus = channel === "meeting" ? stringOf(raw.meetingStatus) : undefined;
+  const transcriptTurns = channel === "meeting" && Array.isArray(raw.transcript) ? raw.transcript.length : undefined;
   const short = clipFor(detailed);
   return {
     id: requireId(raw, "interaction"),
@@ -196,8 +221,98 @@ function interactionOf(raw: Record<string, unknown>, detailed: boolean): Interac
     record_ids: recordIds,
     ...(detailed ? { participants } : {}),
     ...(detailed && nextSteps ? { next_steps: short(nextSteps) } : {}),
+    ...(detailed && keyTakeaways ? { key_takeaways: short(keyTakeaways) } : {}),
+    ...(meetingStatus ? { meeting_status: meetingStatus } : {}),
+    ...(transcriptTurns !== undefined ? { transcript_turns: transcriptTurns } : {}),
   };
 }
+
+// ---------------------------------------------------------------- meeting transcripts
+
+/** The most turns one heliyos_interactions_transcript page returns. */
+const MAX_TRANSCRIPT_TURNS = 500;
+/** Text room for the turns of one page, leaving space for the header and footer. */
+const TRANSCRIPT_BUDGET = MAX_TEXT_CHARS - 600;
+
+const transcriptTurnOut = z.object({
+  turn: z.number().int().describe("1-based position of the turn in the transcript."),
+  timestamp: z.string().optional().describe("Minutes and seconds from the start of the meeting (MM:SS; minutes keep counting past 60)."),
+  speaker: z.string(),
+  dialogue: z.string().describe("What was said, exactly as stored."),
+  part: z
+    .object({
+      from_char: z.number().int(),
+      to_char: z.number().int(),
+      of_chars: z.number().int(),
+    })
+    .optional()
+    .describe(
+      "Only on a turn longer than a whole page, which is split across pages instead of cut: dialogue holds characters " +
+        "from_char (inclusive) to to_char (exclusive) of the turn's of_chars. The parts joined in order are the whole turn."
+    ),
+});
+type TranscriptTurn = z.infer<typeof transcriptTurnOut>;
+
+const transcriptOut = z.object({
+  interaction_id: z.string(),
+  title: z.string(),
+  meeting_status: z.string().optional(),
+  total_turns: z.number().int().describe("Turns in the whole stored transcript."),
+  from_turn: z.number().int().optional().describe("First turn on this page."),
+  to_turn: z.number().int().optional().describe("Last turn on this page."),
+  turns: z.array(transcriptTurnOut),
+  next_cursor: z.string().optional().describe("Present while turns remain after to_turn."),
+});
+
+/**
+ * Transcript cursors: "turn:<n>" (the 1-based turn the next page starts at) or
+ * "turn:<n>.<char>" (the next page continues turn n at that character, after a
+ * turn longer than a page was split). Pages end where the text budget runs
+ * out, not at a fixed size, so the cursor names a position rather than a page
+ * and works with any limit.
+ */
+const turnCursor = {
+  encode: (turn: number, char = 0) => (char > 0 ? `turn:${turn}.${char}` : `turn:${turn}`),
+  decode(cursor: string | undefined): { turn: number; char: number } {
+    if (cursor === undefined) return { turn: 1, char: 0 };
+    const match = /^turn:([1-9]\d{0,6})(?:\.([1-9]\d{0,8}))?$/.exec(cursor);
+    if (!match) {
+      throw new HeliyosApiError(
+        "VALIDATION_FAILED",
+        `cursor "${cursor}" was not issued by heliyos_interactions_transcript. Pass the next_cursor value from the previous page, or omit cursor to start at the first turn`,
+        0
+      );
+    }
+    return { turn: Number(match[1]), char: match[2] ? Number(match[2]) : 0 };
+  },
+};
+
+/**
+ * Where to end a part of `text` that starts at `from` and may take `room`
+ * characters: just after the last space in that room, so words stay whole, or
+ * at the room's edge when the room has no space in its second half.
+ */
+function partEnd(text: string, from: number, room: number): number {
+  const edge = from + room;
+  if (edge >= text.length) return text.length;
+  const space = text.lastIndexOf(" ", edge - 1);
+  return space >= from + room / 2 ? space + 1 : edge;
+}
+
+/** One stored transcript entry ({timestamp, speaker, dialogue}) as a numbered turn. */
+function turnOf(raw: Record<string, unknown>, turn: number): TranscriptTurn {
+  const timestamp = stringOf(raw.timestamp);
+  return {
+    turn,
+    ...(timestamp ? { timestamp } : {}),
+    speaker: stringOf(raw.speaker) ?? "Unknown speaker",
+    dialogue: typeof raw.dialogue === "string" ? raw.dialogue : "",
+  };
+}
+
+/** "12. [05:31] Ana: what was said", with "(continued)" on the later parts of a split turn. */
+const turnLine = (t: TranscriptTurn) =>
+  `${t.turn}. ${t.timestamp ? `[${t.timestamp}] ` : ""}${t.speaker}${t.part && t.part.from_char > 0 ? " (continued)" : ""}: ${t.dialogue}`;
 
 /** Sort fields of heliyos_interactions_list and what the platform calls them. */
 const INTERACTION_SORT_FIELDS = ["last_message", "start_time", "created_at"] as const;
@@ -207,13 +322,33 @@ const INTERACTION_SORT_FIELD: Record<(typeof INTERACTION_SORT_FIELDS)[number], s
   created_at: "createdAt",
 };
 
+/** Points stored one per line, shown on one line. */
+const pointsLine = (points: string) => formatValue(points.split("\n").join("; "));
+
+/** A meeting's recording status and how to read its transcript, or "" for an email. */
+function meetingLine(i: InteractionOut): string {
+  if (i.channel !== "meeting") return "";
+  // Unknown (the API sent no transcript field) is not the same as none stored.
+  const turns = i.transcript_turns;
+  const transcript =
+    turns === undefined
+      ? ""
+      : turns > 0
+        ? `transcript: ${plural(turns, "turn")} (read with heliyos_interactions_transcript)`
+        : "no transcript stored";
+  if (!i.meeting_status && !transcript) return "";
+  return `  ${[i.meeting_status ? `status ${i.meeting_status}` : "", transcript].filter(Boolean).join(" · ")}`;
+}
+
 const interactionLines = (i: InteractionOut, detailed: boolean) =>
   [
     `${[`${i.channel} "${i.title}"`, day(i.at)].filter(Boolean).join(" · ")} (id ${i.id})`,
     i.summary ? `  ${i.summary}` : "",
     i.record_ids.length ? `  records: ${i.record_ids.join(", ")}` : "",
     detailed && i.participants?.length ? `  participants: ${i.participants.join(", ")}` : "",
-    i.next_steps ? `  next steps: ${formatValue(i.next_steps)}` : "",
+    i.next_steps ? `  next steps: ${pointsLine(i.next_steps)}` : "",
+    i.key_takeaways ? `  key takeaways: ${pointsLine(i.key_takeaways)}` : "",
+    meetingLine(i),
   ]
     .filter(Boolean)
     .join("\n");
@@ -359,7 +494,8 @@ export function timelineTools({ client }: ToolContext): ToolSpec[] {
     description:
       "Lists synced emails and meetings, newest first, optionally only those linked to one record (record_id) or of one " +
       "channel. Each has its subject or title, time, AI summary and the records it is linked to. \"detailed\" adds " +
-      "participants and next steps; heliyos_interactions_get returns one with its full summary. Order with `sort`. " +
+      "participants, next steps and key takeaways. Meetings carry meeting_status and transcript_turns; read a transcript " +
+      "with heliyos_interactions_transcript. heliyos_interactions_get returns one with its full summary. Order with `sort`. " +
       "Returns structuredContent {interactions:[{id, channel, title, at, summary, record_ids}], next_cursor}.",
     input: z.strictObject({
       record_id: hexId("record_id").optional().describe("Only interactions linked to this record (company, person or deal)."),
@@ -373,7 +509,7 @@ export function timelineTools({ client }: ToolContext): ToolSpec[] {
       cursor: cursorInput,
       response_format: responseFormat(
         `subject, time and a summary cut at ${CONCISE_TEXT_CHARS} characters`,
-        "the full summary, participants and next steps"
+        "the full summary, participants, next steps and key takeaways"
       ),
     }),
     output: z.object({ interactions: z.array(interactionOut), next_cursor: z.string().optional() }),
@@ -416,13 +552,15 @@ export function timelineTools({ client }: ToolContext): ToolSpec[] {
     title: "Get an email or meeting",
     description:
       "Fetches one synced email thread or meeting by id (from heliyos_interactions_list or heliyos_records_timeline): " +
-      "subject or title, time, the AI summary, sentiment, the records it is linked to, participants and next steps. " +
+      "subject or title, time, the AI summary, sentiment, the records it is linked to, participants, next steps and key " +
+      "takeaways. A meeting also has meeting_status and transcript_turns, the number of speaker turns stored; read them " +
+      "with heliyos_interactions_transcript. " +
       "\"concise\" cuts the summary; \"detailed\" returns all of it. Returns structuredContent {interaction}.",
     input: z.strictObject({
       interaction_id: hexId("interaction_id"),
       response_format: responseFormat(
         `the summary cut at ${CONCISE_TEXT_CHARS} characters`,
-        "the full summary, participants and next steps"
+        "the full summary, participants, next steps and key takeaways"
       ),
     }),
     output: z.object({ interaction: interactionOut }),
@@ -440,5 +578,142 @@ export function timelineTools({ client }: ToolContext): ToolSpec[] {
     },
   });
 
-  return [recordTimeline, recordEvents, interactions, interactionGet];
+  const interactionTranscript = tool({
+    name: "heliyos_interactions_transcript",
+    title: "Read a meeting transcript",
+    description:
+      "Returns the recorded transcript of one meeting (an id from heliyos_interactions_list or heliyos_interactions_get): " +
+      "speaker turns in order, each with its timestamp from the start of the meeting, speaker name and what was said. " +
+      "A page holds as many whole turns as fit in one result, up to `limit`; nothing is cut. A turn longer than a whole " +
+      "page is split across pages (its `part` says which characters each page holds). Follow next_cursor until it is " +
+      "absent to read the whole transcript, every word exactly once. A meeting with no stored transcript returns no " +
+      "turns and its meeting_status. Returns structuredContent " +
+      "{interaction_id, title, meeting_status, total_turns, from_turn, to_turn, turns:[{turn, timestamp, speaker, dialogue, part}], next_cursor}.",
+    input: z.strictObject({
+      interaction_id: hexId("interaction_id"),
+      limit: z
+        .number()
+        .int()
+        .min(1)
+        .max(MAX_TRANSCRIPT_TURNS)
+        .default(MAX_TRANSCRIPT_TURNS)
+        .describe(`Most turns per page, 1 to ${MAX_TRANSCRIPT_TURNS}. Default ${MAX_TRANSCRIPT_TURNS}; a page also stops when the next turn would not fit.`),
+      cursor: z
+        .string()
+        .min(1)
+        .max(40)
+        .optional()
+        .describe("next_cursor from the previous page, unchanged. Omit to start at the first turn."),
+    }),
+    output: transcriptOut,
+    annotations: READ_ONLY,
+    async handler(args) {
+      const start = turnCursor.decode(args.cursor);
+      const { data } = await callOperation(client, "getInteraction", { params: { id: args.interaction_id } });
+      const raw = expectObject(data, "interaction");
+      const channel = isRecord(raw.channel) ? stringOf(raw.channel.type) : undefined;
+      if (channel !== "meeting") {
+        throw new HeliyosApiError(
+          "VALIDATION_FAILED",
+          `interaction ${args.interaction_id} is ${channel ? `an ${channel}` : "not a meeting"}, and only meetings have a transcript. Read it with heliyos_interactions_get`,
+          0
+        );
+      }
+      const title = stringOf(raw.title) ?? stringOf(raw.subject) ?? "(no title)";
+      const status = stringOf(raw.meetingStatus);
+      const all = (Array.isArray(raw.transcript) ? raw.transcript : []).filter(isRecord);
+      const head = `Meeting "${title}" (id ${args.interaction_id})${status ? ` · status ${status}` : ""}`;
+
+      if (all.length === 0) {
+        return {
+          text:
+            `${head}\nNo transcript is stored for this meeting. A transcript is stored after the meeting is recorded and ` +
+            "processed; meeting_status says how far it got.",
+          structuredContent: {
+            interaction_id: args.interaction_id,
+            title,
+            ...(status ? { meeting_status: status } : {}),
+            total_turns: 0,
+            turns: [],
+          },
+        };
+      }
+      const pastEnd = () =>
+        new HeliyosApiError(
+          "VALIDATION_FAILED",
+          `cursor "${args.cursor}" is past the end: this transcript has ${plural(all.length, "turn")}. Omit cursor to start again`,
+          0
+        );
+      if (start.turn > all.length) throw pastEnd();
+      if (start.char > 0 && start.char >= turnOf(all[start.turn - 1]!, start.turn).dialogue.length) throw pastEnd();
+
+      // Whole turns while they fit. A turn that does not fit ends the page and
+      // opens the next one; only a turn longer than a whole page is split, at a
+      // space, and the next page continues it. Nothing is ever cut.
+      const turns: TranscriptTurn[] = [];
+      const lines: string[] = [];
+      let used = head.length;
+      let n = start.turn;
+      let char = start.char;
+      let next: string | undefined;
+      while (n <= all.length && turns.length < args.limit) {
+        const whole = turnOf(all[n - 1]!, n);
+        const length = whole.dialogue.length;
+        const rest = (end: number): TranscriptTurn =>
+          char === 0 && end === length
+            ? whole
+            : { ...whole, dialogue: whole.dialogue.slice(char, end), part: { from_char: char, to_char: end, of_chars: length } };
+        let turn = rest(length);
+        let line = turnLine(turn);
+        if (used + line.length + 1 > TRANSCRIPT_BUDGET) {
+          if (turns.length > 0) {
+            next = turnCursor.encode(n, char);
+            break;
+          }
+          const room = Math.max(1000, TRANSCRIPT_BUDGET - used - (line.length - turn.dialogue.length) - 1);
+          const end = partEnd(whole.dialogue, char, room);
+          turn = rest(end);
+          line = turnLine(turn);
+          turns.push(turn);
+          lines.push(line);
+          next = turnCursor.encode(n, end);
+          break;
+        }
+        turns.push(turn);
+        lines.push(line);
+        used += line.length + 1;
+        n++;
+        char = 0;
+      }
+      if (next === undefined && n <= all.length) next = turnCursor.encode(n, char);
+
+      const from = turns[0]!.turn;
+      const to = turns[turns.length - 1]!.turn;
+      const last = turns[turns.length - 1]!;
+      const splitOpen = last.part !== undefined && last.part.to_char < last.part.of_chars;
+      const footer = [
+        splitOpen ? `Turn ${to} is longer than one page and continues on the next page.` : "",
+        next
+          ? `Showing turns ${from} to ${to} of ${all.length}. More turns: call heliyos_interactions_transcript again with cursor "${next}".`
+          : `Showing turns ${from} to ${to} of ${all.length}. This is the end of the transcript.`,
+      ]
+        .filter(Boolean)
+        .join("\n");
+      return {
+        text: `${head}\n\n${lines.join("\n")}\n\n${footer}`,
+        structuredContent: {
+          interaction_id: args.interaction_id,
+          title,
+          ...(status ? { meeting_status: status } : {}),
+          total_turns: all.length,
+          from_turn: from,
+          to_turn: to,
+          turns,
+          ...(next ? { next_cursor: next } : {}),
+        },
+      };
+    },
+  });
+
+  return [recordTimeline, recordEvents, interactions, interactionGet, interactionTranscript];
 }

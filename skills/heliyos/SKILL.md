@@ -1,49 +1,44 @@
 ---
 name: heliyos
-description: Use when working in a Heliyos CRM workspace through the heliyos MCP tools, to find accounts and people, log notes and tasks, follow scouts and signals, or hand a job to Heliyos workers with heliyos_ask.
+description: Use first when working in a Heliyos workspace through the heliyos MCP tools (any heliyos_* tool) - accounts, people and deals, emails, meetings and transcripts, notes, tasks, Scouts and signals, reviews, workers, the knowledge base or workspace settings. Says which Heliyos module skill to load for the job, the ids to carry between calls, and what needs the user's confirmation.
 ---
 
 # Working in Heliyos
 
-Heliyos is a CRM where AI workers work alongside the team. The `heliyos_*` tools act on one workspace, the one the API key belongs to, with admin rights. Start with `heliyos_organization_get` if you need the workspace name, plan or limits.
+Heliyos is the AI operating system for revenue: one self-updating memory of every customer relationship, with AI workers that act alongside the team. The `heliyos_*` tools act on one workspace, the one the API key belongs to, with admin rights.
 
-## Pick the tool family in this order
+## Load the module skill for the job
 
-1. **Records first.** Find the account, person or deal before anything else.
-   - Know a name: `heliyos_records_lookup` (fast, ranked by name).
-   - Need to filter or browse: `heliyos_records_list` with `search` or `filters`.
-   - Need every field or the linked records: `heliyos_records_get` with `response_format: "detailed"`.
-   - What happened lately: `heliyos_records_timeline` (the AI-written story), `heliyos_records_events` (the activity feed of a company, person or deal: every change, by whom), `heliyos_interactions_list` (emails and meetings). A task's activity is `heliyos_tasks_events`.
-   - Custom objects need a `schema_id`: get it from `heliyos_objects_list`. Field keys and `field_id`s come from `heliyos_objects_get`; add or change a column with `heliyos_fields_create` / `heliyos_fields_update`.
-   - Lists are newest first. Pass `sort` (`heliyos_records_list`, `heliyos_interactions_list`, `heliyos_runs_list`) for another order.
-2. **Then notes and tasks** to record what you learned or what must happen next.
-   - `heliyos_notes_create` and `heliyos_tasks_create` take `record_ids` so the note or task shows on those records.
-   - `heliyos_tasks_run` starts the workers on a task. It uses credits, so ask first.
-3. **Then scouts and signals** for what changed outside the CRM.
-   - `heliyos_signals_list` (filter by `company_id`, `status: "new"` for unread) shows funding rounds, hires and other events.
-   - `heliyos_companies_scouts_list` shows which scouts watch a company; `heliyos_scouts_list` lists them all.
-   - `heliyos_companies_watch` puts a company on the watchlist, which starts enrichment and its scouts and uses credits.
-4. **Reviews** are worker actions waiting for a person: an email draft, a deal change, a meeting, a task, or a question the worker asked. `heliyos_reviews_list` shows the pending ones (filter by `object_id` for one record or task), `heliyos_reviews_get` the full proposal, `heliyos_reviews_decide` approves or rejects it. Approving sends the email or applies the change, so show the user what `heliyos_reviews_get` returned and get a clear yes before approving. Rejecting with `feedback` tells the worker what to change.
-5. **Workers** are the AI agents. `heliyos_workers_list` shows them, `heliyos_workers_get` their instructions, `heliyos_runs_list` with `worker_id` what they did. Create or change one only when the user asks for a new automation; its runs use credits. To build one:
-   1. `heliyos_triggers_list` for the event names it can react to (`task.created`, `deal.updated`, `email.received`, ...), then put them in an `event` trigger's `events`; `scheduled` takes a cron, `mention` and `task_created` take nothing.
-   2. `heliyos_workers_tools_list` for the tools it may call, Heliyos's own and the connected integrations' actions, then put their names in `tool_names`. Give it only what the job needs; `communicate`, `write_crm` and `external` tools act on the outside world.
-   3. `heliyos_workers_create` with `name`, `instructions`, `triggers` and `tool_names`. Unknown event or tool names are refused with the valid ones.
-6. **Knowledge base** is what every worker knows about the business. `heliyos_knowledge_get` returns the business context, products, pain points, value proposition, qualification criteria and the team's custom entries; `heliyos_knowledge_update` changes the fixed texts, `heliyos_knowledge_entries_set` adds or rewrites a custom entry by label, `heliyos_knowledge_entries_delete` removes one. Documents the workers read are files: `heliyos_files_list` / `heliyos_files_upload` with `kind: "knowledge_base"`. Each text replaces the current one whole, so read before you rewrite.
-7. **Ask Heliyos last**, for work that spans many records or needs the workers' judgement: `heliyos_ask` with a plain-language question or job.
-   - It waits up to 90 seconds. If it returns "Still running", call `heliyos_runs_get` with the `run_id` and `wait: true` until `done` is true.
-   - Pass the same `thread_id` to continue that conversation.
-   - It can change records, update tasks or send email, so confirm jobs that change things with the user before you ask.
+Each module skill says when to use each of its tools, how to call it and what to watch out for. Load the one that matches the job before calling its tools; load several when the job spans modules.
 
-Prefer the specific tool when one exists. It is cheaper, faster and easier for the user to check than `heliyos_ask`.
+| Job | Skill | Tools |
+| --- | --- | --- |
+| Find, read, create, change or delete companies, people, deals and custom records; objects and fields | `heliyos-records` | `heliyos_records_*`, `heliyos_objects_*`, `heliyos_fields_*` |
+| Emails, meetings, meeting transcripts, an account's timeline, who changed what | `heliyos-activity` | `heliyos_interactions_*`, `heliyos_records_timeline`, `heliyos_records_events` |
+| Notes | `heliyos-notes` | `heliyos_notes_*` |
+| Tasks, and running workers on a task | `heliyos-tasks` | `heliyos_tasks_*` |
+| Watchlist, Scouts and signals | `heliyos-scouts` | `heliyos_watchlist_get`, `heliyos_companies_*`, `heliyos_scouts_*`, `heliyos_signals_*` |
+| Worker actions waiting for a person | `heliyos-reviews` | `heliyos_reviews_*` |
+| Handing a job to Heliyos, following runs | `heliyos-ask` | `heliyos_ask`, `heliyos_runs_*` |
+| Building or changing workers | `heliyos-workers` | `heliyos_workers_*`, `heliyos_triggers_list` |
+| Knowledge base and files | `heliyos-knowledge` | `heliyos_knowledge_*`, `heliyos_files_*` |
+| Workspace, team, notifications, credit usage, label groups | `heliyos-workspace` | `heliyos_organization_get`, `heliyos_team_members_*`, `heliyos_notification_settings_*`, `heliyos_usage_get`, `heliyos_labels_*` |
+
+## Work in this order
+
+1. **Records first.** Turn names into ids with `heliyos_records_lookup` before anything else.
+2. **Read before you act.** What happened: `heliyos_records_timeline`, `heliyos_interactions_list`, and for what was said in a meeting `heliyos_interactions_transcript` read to the end. What changed outside: `heliyos_signals_list`.
+3. **Record what you learned** with `heliyos_notes_create`, and what must happen next with `heliyos_tasks_create`, linked to the records.
+4. **Ask Heliyos last**, for work that spans many records or needs the workers' judgement: `heliyos_ask`, then `heliyos_runs_get` until done. Prefer the specific tool when one exists.
 
 ## Ids to carry between calls
 
 | From | Id | Use it in |
 | --- | --- | --- |
-| `heliyos_records_lookup`, `heliyos_records_list` | record `id` | `heliyos_records_get`, `heliyos_records_update`, `record_ids` on notes and tasks, `record_id` on timeline, files and watch tools, `company_id` on scout and signal tools |
+| `heliyos_records_lookup`, `heliyos_records_list` | record `id` | `heliyos_records_get`, `heliyos_records_update`, `record_ids` on notes and tasks, `record_id` on timeline, interactions, files and watch tools, `company_id` on scout and signal tools |
 | `heliyos_objects_list` | `schema_id` | `heliyos_records_list` and `heliyos_records_create` for custom objects |
 | `heliyos_objects_get` | `field_id` | `heliyos_fields_update`, `heliyos_fields_delete` |
-| `heliyos_interactions_list`, `heliyos_records_timeline` | interaction `id` | `heliyos_interactions_get` |
+| `heliyos_interactions_list`, `heliyos_records_timeline` | interaction `id` | `heliyos_interactions_get`, `heliyos_interactions_transcript` |
 | `heliyos_workers_list` | worker `id` | `heliyos_workers_get`, `heliyos_workers_update`, `heliyos_runs_list` (`worker_id`) |
 | `heliyos_tasks_create`, `heliyos_tasks_list` | task `id` | `heliyos_tasks_update`, `heliyos_tasks_run`, `heliyos_tasks_events`, `object_id` on `heliyos_reviews_list` |
 | `heliyos_tasks_run`, `heliyos_ask` | `run_id` | `heliyos_runs_get` |
@@ -55,14 +50,13 @@ Prefer the specific tool when one exists. It is cheaper, faster and easier for t
 | `heliyos_signals_list` | signal `id` | `heliyos_signals_mark_read` |
 | `heliyos_files_list` | file `id` | `heliyos_files_get`, `heliyos_files_delete` |
 | `heliyos_knowledge_get` | entry `label` | `heliyos_knowledge_entries_set`, `heliyos_knowledge_entries_delete` |
+| `heliyos_team_members_list` | `membership_id`, user id | `heliyos_team_members_change_role`, `heliyos_team_members_remove`; user id as `assignee_id` on `heliyos_tasks_list` |
 
-Lists return `next_cursor` when there is more. Pass it back as `cursor` to read the next page. Do not guess ids.
+Lists return `next_cursor` when there is more. Pass it back as `cursor`, with the same `limit`, to read the next page. Do not guess ids.
 
 ## Review and approval
 
 Important worker actions wait for a person. A run in `awaiting_approval`, `paused`, `waiting` or `scheduled` only moves when someone decides its review, so polling will not change it. `heliyos_runs_get` names the pending review ids; read each with `heliyos_reviews_get`, show the user what the worker proposes, and only on their clear yes call `heliyos_reviews_decide` with `approved`. Otherwise `rejected` with `feedback`, or leave it for the user to decide in Heliyos. A run is finished when its status is `completed`, `failed`, `skipped`, `cancelled` or `stopped`.
-
-Tasks move through `backlog`, `in_progress`, `scheduled_for_later` (a worker set a wake-up for it), `on_hold` (waiting on a person or an event), `completed` and `cancelled`.
 
 ## Care
 

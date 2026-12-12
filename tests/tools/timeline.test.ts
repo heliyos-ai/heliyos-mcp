@@ -284,4 +284,158 @@ describe("heliyos_interactions_get", () => {
     api.use(http.get(`${P}/interactions/${meeting._id}`, () => apiError(404, "NOT_FOUND", "Interaction not found")));
     expectToolError(await call("heliyos_interactions_get", { interaction_id: meeting._id }), "NOT_FOUND");
   });
+
+  it("reads next steps stored as a list, keeps key takeaways separate, and reports the transcript", async () => {
+    const analysed = {
+      ...meeting,
+      nextSteps: ["Send the renewal quote.", "Book a security review."],
+      keyTakeaways: "Budget approved\nLegal review pending",
+      meetingStatus: "COMPLETED",
+      transcript: [
+        { timestamp: "00:01", speaker: "Ana", dialogue: "Hello." },
+        { timestamp: "00:04", speaker: "Ben", dialogue: "Hi." },
+      ],
+    };
+    api.use(http.get(`${P}/interactions/${meeting._id}`, () => ok(analysed)));
+    const result = await call("heliyos_interactions_get", { interaction_id: meeting._id, response_format: "detailed" });
+    const text = expectOk(result);
+    expect((result.structuredContent as Structured).interaction).toMatchObject({
+      next_steps: "Send the renewal quote.\nBook a security review.",
+      key_takeaways: "Budget approved\nLegal review pending",
+      meeting_status: "COMPLETED",
+      transcript_turns: 2,
+    });
+    expect(text).toContain("next steps: Send the renewal quote.; Book a security review.");
+    expect(text).toContain("key takeaways: Budget approved; Legal review pending");
+    expect(text).toContain("status COMPLETED · transcript: 2 turns (read with heliyos_interactions_transcript)");
+  });
+
+  it("no longer passes key takeaways off as next steps", async () => {
+    const { nextSteps: _drop, ...noSteps } = meeting;
+    api.use(http.get(`${P}/interactions/${meeting._id}`, () => ok({ ...noSteps, keyTakeaways: "Budget approved" })));
+    const i = (await call("heliyos_interactions_get", { interaction_id: meeting._id })).structuredContent as Structured;
+    expect(i.interaction.next_steps).toBeUndefined();
+    expect(i.interaction.key_takeaways).toBe("Budget approved");
+  });
+});
+
+describe("heliyos_interactions_transcript", () => {
+  const MEETING_ID = "66e000000000000000000003";
+  const turns = (n: number, dialogue = (i: number) => `Point ${i}.`) =>
+    Array.from({ length: n }, (_, i) => ({ timestamp: `00:${String(i).padStart(2, "0")}`, speaker: i % 2 ? "Ben" : "Ana", dialogue: dialogue(i + 1) }));
+  const meetingWith = (transcript: unknown[], extra: Record<string, unknown> = {}) => ({
+    _id: MEETING_ID,
+    channel: { type: "meeting", email: "rep@heliyos.ai" },
+    title: "Discovery",
+    meetingStatus: "COMPLETED",
+    transcript,
+    ...extra,
+  });
+  const serve = (doc: unknown) => api.use(http.get(`${P}/interactions/${MEETING_ID}`, () => ok(doc)));
+
+  it("returns every turn in order with speaker and timestamp, and says it is the end", async () => {
+    serve(meetingWith(turns(3)));
+    const result = await call("heliyos_interactions_transcript", { interaction_id: MEETING_ID });
+    const text = expectOk(result);
+    const sc = result.structuredContent as Structured;
+    expect(sc).toMatchObject({ interaction_id: MEETING_ID, title: "Discovery", meeting_status: "COMPLETED", total_turns: 3, from_turn: 1, to_turn: 3 });
+    expect(sc.turns[0]).toEqual({ turn: 1, timestamp: "00:00", speaker: "Ana", dialogue: "Point 1." });
+    expect(sc.next_cursor).toBeUndefined();
+    expect(text).toContain("2. [00:01] Ben: Point 2.");
+    expect(text).toContain("This is the end of the transcript.");
+  });
+
+  it("pages by limit and by size, and following next_cursor reads every turn exactly once", async () => {
+    // 120 turns of ~400 characters: more than one result's worth of text.
+    const all = turns(120, (i) => `Turn ${i} ${"x".repeat(400)}`);
+    serve(meetingWith(all));
+    const seen: number[] = [];
+    let cursor: string | undefined;
+    let pages = 0;
+    do {
+      const result = await call("heliyos_interactions_transcript", { interaction_id: MEETING_ID, ...(cursor ? { cursor } : {}) });
+      const text = expectOk(result);
+      expect(text.length).toBeLessThanOrEqual(20_000);
+      expect(text).not.toContain("output truncated");
+      const sc = result.structuredContent as Structured;
+      seen.push(...sc.turns.map((t: { turn: number }) => t.turn));
+      cursor = sc.next_cursor;
+      pages++;
+    } while (cursor && pages < 20);
+    expect(pages).toBeGreaterThan(1);
+    expect(seen).toEqual(Array.from({ length: 120 }, (_, i) => i + 1));
+
+    const limited = await call("heliyos_interactions_transcript", { interaction_id: MEETING_ID, limit: 5, cursor: "turn:11" });
+    const sc = limited.structuredContent as Structured;
+    expect(sc).toMatchObject({ from_turn: 11, to_turn: 15, next_cursor: "turn:16" });
+  });
+
+  /** Follows next_cursor to the end; every page's text within the cap and never truncated. */
+  async function readAll() {
+    const pages: Structured[] = [];
+    let cursor: string | undefined;
+    do {
+      const result = await call("heliyos_interactions_transcript", { interaction_id: MEETING_ID, ...(cursor ? { cursor } : {}) });
+      const text = expectOk(result);
+      expect(text.length).toBeLessThanOrEqual(20_000);
+      expect(text).not.toContain("output truncated");
+      const sc = result.structuredContent as Structured;
+      pages.push(sc);
+      cursor = sc.next_cursor;
+    } while (cursor && pages.length < 50);
+    return pages;
+  }
+
+  /** The dialogue of every turn, rebuilt from its parts across pages. */
+  const rebuilt = (pages: Structured[]) => {
+    const out = new Map<number, string>();
+    for (const t of pages.flatMap((p) => p.turns)) out.set(t.turn, (out.get(t.turn) ?? "") + t.dialogue);
+    return out;
+  };
+
+  it.each([
+    ["words", Array.from({ length: 9000 }, (_, i) => `word${i}`).join(" ")],
+    ["one unbroken run", "y".repeat(50_000)],
+  ])("splits a turn longer than a page (%s) across pages without losing a character", async (_kind, long) => {
+    const stored = [{ timestamp: "00:00", speaker: "Ana", dialogue: "Short opener." }, { timestamp: "00:05", speaker: "Ben", dialogue: long }, ...turns(2)];
+    serve(meetingWith(stored));
+    const pages = await readAll();
+    expect(pages.length).toBeGreaterThan(2);
+    const byTurn = rebuilt(pages);
+    expect([...byTurn.keys()]).toEqual([1, 2, 3, 4]);
+    stored.forEach((s, i) => expect(byTurn.get(i + 1)).toBe(s.dialogue));
+
+    const parts = pages.flatMap((p) => p.turns).filter((t: { turn: number }) => t.turn === 2);
+    expect(parts.length).toBeGreaterThan(1);
+    expect(parts.every((t: { speaker: string; timestamp: string; part?: unknown }) => t.speaker === "Ben" && t.timestamp === "00:05" && t.part)).toBe(true);
+    expect(parts[0].part.from_char).toBe(0);
+    expect(parts[parts.length - 1].part.to_char).toBe(long.length);
+    if (_kind === "words") expect(parts.slice(0, -1).every((t: { dialogue: string }) => t.dialogue.endsWith(" "))).toBe(true);
+  });
+
+  it("continues a split turn from its cursor, marked as continued", async () => {
+    serve(meetingWith([{ timestamp: "01:00", speaker: "Ana", dialogue: "z".repeat(30_000) }]));
+    const first = (await call("heliyos_interactions_transcript", { interaction_id: MEETING_ID })).structuredContent as Structured;
+    expect(first.next_cursor).toMatch(/^turn:1\.\d+$/);
+    const second = await call("heliyos_interactions_transcript", { interaction_id: MEETING_ID, cursor: first.next_cursor });
+    expect(expectOk(second)).toContain("1. [01:00] Ana (continued): zzz");
+    expect(expectOk(second)).toContain("This is the end of the transcript.");
+  });
+
+  it("explains an empty transcript with the meeting status", async () => {
+    serve(meetingWith([], { meetingStatus: "RECORDING_NOT_PERMITTED" }));
+    const result = await call("heliyos_interactions_transcript", { interaction_id: MEETING_ID });
+    const text = expectOk(result);
+    expect(result.structuredContent).toEqual({ interaction_id: MEETING_ID, title: "Discovery", meeting_status: "RECORDING_NOT_PERMITTED", total_turns: 0, turns: [] });
+    expect(text).toContain("No transcript is stored for this meeting.");
+  });
+
+  it("refuses an email, a foreign cursor and a cursor past the end", async () => {
+    serve({ _id: MEETING_ID, channel: { type: "email" }, subject: "Hi", threads: [] });
+    expect(expectToolError(await call("heliyos_interactions_transcript", { interaction_id: MEETING_ID }), "VALIDATION_FAILED")).toContain("only meetings");
+
+    serve(meetingWith(turns(3)));
+    expectToolError(await call("heliyos_interactions_transcript", { interaction_id: MEETING_ID, cursor: "page:2:20" }), "VALIDATION_FAILED");
+    expect(expectToolError(await call("heliyos_interactions_transcript", { interaction_id: MEETING_ID, cursor: "turn:9" }), "VALIDATION_FAILED")).toContain("past the end");
+  });
 });
