@@ -5398,7 +5398,7 @@
             }
           },
           "404": {
-            "description": "Not found",
+            "description": "NOT_FOUND: the view (viewId) does not exist, the caller may not open it, or it is not a view of this schema or list.",
             "content": {
               "application/json": {
                 "schema": {
@@ -5418,7 +5418,7 @@
             }
           }
         },
-        "description": "CSV download of a schema's (or, with listId, a list's) records. Requires view access to the schema or list (403 otherwise) and exports only the fields the caller may view. At most 50000 rows; a larger result is cut and answered with `X-Export-Truncated: true`. Cells that a spreadsheet would evaluate as a formula are prefixed with an apostrophe."
+        "description": "CSV download of a schema's (or, with listId, a list's) records. Requires view access to the schema or list (403 otherwise) and exports only the fields the caller may view. With viewId, the columns are that view's visible fields in its order (the table or board as shown); a view the caller may not open, or of another schema or list, is a 404. At most 50000 rows; a larger result is cut and answered with `X-Export-Truncated: true`. Cells that a spreadsheet would evaluate as a formula are prefixed with an apostrophe."
       }
     },
     "/v1/platform/records": {

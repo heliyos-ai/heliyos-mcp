@@ -16,11 +16,13 @@ import { fileURLToPath } from "node:url";
 export const SERVER_NAME = "heliyos";
 /** The npm package that clients run to start the server. */
 export const PACKAGE_NAME = "@heliyos/heliyos-mcp";
+/** What clients launch: always the newest release, so restarting the client updates the server. */
+export const LAUNCH_SPEC = `${PACKAGE_NAME}@latest`;
 
 const VSCODE_KEY_INPUT = "heliyos-api-key";
 
 /** The stdio launch every client shares. */
-const launch = () => ({ type: "stdio", command: "npx", args: ["-y", PACKAGE_NAME] });
+const launch = () => ({ type: "stdio", command: "npx", args: ["-y", LAUNCH_SPEC] });
 
 /** Cursor's mcp.json entry; `${env:...}` is Cursor's own interpolation. */
 export const cursorConfig = () => ({ ...launch(), env: { HELIYOS_API_KEY: "${env:HELIYOS_API_KEY}" } });

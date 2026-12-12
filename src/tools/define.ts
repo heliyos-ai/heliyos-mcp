@@ -11,6 +11,7 @@
 import type { CallToolResult, McpServer, ServerContext } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
 import { MAX_TEXT_CHARS, truncate } from "../format/text.js";
+import { takeUpdateNotice } from "../updates.js";
 import { toolErrorResult } from "./errors.js";
 import { redactToolOutput } from "../secrets.js";
 
@@ -138,7 +139,11 @@ export function defineTool(server: McpServer, spec: ToolSpec): void {
         // Single exit for every tool: no credential (token, grant id, API key,
         // key hash) reaches the client, whatever the backend returned.
         const out = redactToolOutput(raw.text, raw.structuredContent);
-        const result: CallToolResult = { content: [{ type: "text", text: truncate(out.text, MAX_TEXT_CHARS, spec.truncationHint ?? DEFAULT_TRUNCATION_HINT) }] };
+        // A pending update notice rides on the session's first successful result, inside the text cap.
+        const notice = takeUpdateNotice();
+        const room = notice ? MAX_TEXT_CHARS - notice.length - 2 : MAX_TEXT_CHARS;
+        const text = truncate(out.text, room, spec.truncationHint ?? DEFAULT_TRUNCATION_HINT);
+        const result: CallToolResult = { content: [{ type: "text", text: notice ? `${text}\n\n${notice}` : text }] };
         if (out.structuredContent !== undefined) result.structuredContent = out.structuredContent as CallToolResult["structuredContent"];
         return result;
       } catch (err) {

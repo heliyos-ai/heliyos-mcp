@@ -2,7 +2,7 @@
   "mcpServers": {
     "heliyos": {
       "command": "npx",
-      "args": ["-y", "@heliyos/heliyos-mcp"],
+      "args": ["-y", "@heliyos/heliyos-mcp@latest"],
       "env": {
         "HELIYOS_API_KEY": "${user_config.api_key}",
         "HELIYOS_BASE_URL": "${user_config.base_url}"

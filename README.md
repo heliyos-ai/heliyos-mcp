@@ -44,7 +44,7 @@ Important actions that workers take still wait for review in Heliyos, so the tea
 2. Add the server to your client. For Claude Code:
 
    ```sh
-   claude mcp add --transport stdio --env HELIYOS_API_KEY=YOUR_HELIYOS_API_KEY --scope user heliyos -- npx -y @heliyos/heliyos-mcp
+   claude mcp add --transport stdio --env HELIYOS_API_KEY=YOUR_HELIYOS_API_KEY --scope user heliyos -- npx -y @heliyos/heliyos-mcp@latest
    ```
 
 3. Ask your agent *"Which Heliyos workspace am I connected to?"*. It calls `heliyos_organization_get` and answers with your workspace name.
@@ -58,6 +58,7 @@ Every other client is covered in [Install](#install).
 - [Install](#install)
 - [Tool timeout](#tool-timeout)
 - [Configuration](#configuration)
+- [Updates](#updates)
 - [Tools](#tools)
 - [Security](#security)
 - [Troubleshooting](#troubleshooting)
@@ -79,11 +80,11 @@ Only workspace owners and admins can create keys. A key has admin access to one 
 
 ## Install
 
-Every client runs the same command, `npx -y @heliyos/heliyos-mcp`, with your key in the `HELIYOS_API_KEY` environment variable. In the snippets below, replace `YOUR_HELIYOS_API_KEY` with your key.
+Every client runs the same command, `npx -y @heliyos/heliyos-mcp@latest`, with your key in the `HELIYOS_API_KEY` environment variable. In the snippets below, replace `YOUR_HELIYOS_API_KEY` with your key.
 
 ### Claude Code
 
-Install the plugin and set your key in one go. The key goes into your system's secure credential store, never into a file, and the plugin adds a skill that teaches Claude when to use which tool.
+Install the plugin and set your key in one go. The key goes into your system's secure credential store, never into a file, and the plugin adds skills that teach Claude when and how to use each tool: a `heliyos` entry skill and one skill per module (records, activity and meetings, notes, tasks, Scouts, reviews, ask and runs, workers, knowledge, workspace), each loaded only when the job needs it.
 
 ```sh
 claude plugin marketplace add heliyos-ai/heliyos-mcp
@@ -95,7 +96,7 @@ If you installed without `--config`, the server stays off until the key is set: 
 Or add only the MCP server:
 
 ```sh
-claude mcp add --transport stdio --env HELIYOS_API_KEY=YOUR_HELIYOS_API_KEY --scope user heliyos -- npx -y @heliyos/heliyos-mcp
+claude mcp add --transport stdio --env HELIYOS_API_KEY=YOUR_HELIYOS_API_KEY --scope user heliyos -- npx -y @heliyos/heliyos-mcp@latest
 ```
 
 Check it with `claude mcp list`, or `/mcp` inside a session.
@@ -109,7 +110,7 @@ Open **Settings → Developer → Edit Config** and add the server to `claude_de
   "mcpServers": {
     "heliyos": {
       "command": "npx",
-      "args": ["-y", "@heliyos/heliyos-mcp"],
+      "args": ["-y", "@heliyos/heliyos-mcp@latest"],
       "env": { "HELIYOS_API_KEY": "YOUR_HELIYOS_API_KEY" }
     }
   }
@@ -125,7 +126,7 @@ Add the server to `~/.codex/config.toml`:
 ```toml
 [mcp_servers.heliyos]
 command = "npx"
-args = ["-y", "@heliyos/heliyos-mcp"]
+args = ["-y", "@heliyos/heliyos-mcp@latest"]
 env_vars = ["HELIYOS_API_KEY"]
 startup_timeout_sec = 30
 tool_timeout_sec = 120
@@ -141,17 +142,17 @@ HELIYOS_API_KEY = "YOUR_HELIYOS_API_KEY"
 The CLI does the same in one line, after which you add `tool_timeout_sec = 120` to the table it writes:
 
 ```sh
-codex mcp add heliyos --env HELIYOS_API_KEY=YOUR_HELIYOS_API_KEY -- npx -y @heliyos/heliyos-mcp
+codex mcp add heliyos --env HELIYOS_API_KEY=YOUR_HELIYOS_API_KEY -- npx -y @heliyos/heliyos-mcp@latest
 ```
 
 ### Cursor
 
-[Add Heliyos to Cursor](https://cursor.com/install-mcp?name=heliyos&config=eyJ0eXBlIjoic3RkaW8iLCJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBoZWxpeW9zL2hlbGl5b3MtbWNwIl0sImVudiI6eyJIRUxJWU9TX0FQSV9LRVkiOiIke2VudjpIRUxJWU9TX0FQSV9LRVl9In19)
+[Add Heliyos to Cursor](https://cursor.com/install-mcp?name=heliyos&config=eyJ0eXBlIjoic3RkaW8iLCJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBoZWxpeW9zL2hlbGl5b3MtbWNwQGxhdGVzdCJdLCJlbnYiOnsiSEVMSVlPU19BUElfS0VZIjoiJHtlbnY6SEVMSVlPU19BUElfS0VZfSJ9fQ%3D%3D)
 
 The link opens this deeplink, which you can also paste into your browser:
 
 ```text
-cursor://anysphere.cursor-deeplink/mcp/install?name=heliyos&config=eyJ0eXBlIjoic3RkaW8iLCJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBoZWxpeW9zL2hlbGl5b3MtbWNwIl0sImVudiI6eyJIRUxJWU9TX0FQSV9LRVkiOiIke2VudjpIRUxJWU9TX0FQSV9LRVl9In19
+cursor://anysphere.cursor-deeplink/mcp/install?name=heliyos&config=eyJ0eXBlIjoic3RkaW8iLCJjb21tYW5kIjoibnB4IiwiYXJncyI6WyIteSIsIkBoZWxpeW9zL2hlbGl5b3MtbWNwQGxhdGVzdCJdLCJlbnYiOnsiSEVMSVlPU19BUElfS0VZIjoiJHtlbnY6SEVMSVlPU19BUElfS0VZfSJ9fQ%3D%3D
 ```
 
 It adds this entry to `~/.cursor/mcp.json`:
@@ -162,7 +163,7 @@ It adds this entry to `~/.cursor/mcp.json`:
     "heliyos": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@heliyos/heliyos-mcp"],
+      "args": ["-y", "@heliyos/heliyos-mcp@latest"],
       "env": { "HELIYOS_API_KEY": "${env:HELIYOS_API_KEY}" }
     }
   }
@@ -173,12 +174,12 @@ Cursor reads `${env:HELIYOS_API_KEY}` from its own environment. Export the varia
 
 ### VS Code
 
-[Install Heliyos in VS Code](https://vscode.dev/redirect/mcp/install?name=heliyos&inputs=%5B%7B%22type%22%3A%22promptString%22%2C%22id%22%3A%22heliyos-api-key%22%2C%22description%22%3A%22Heliyos+API+key+%28Settings+%E2%86%92+API+keys%29%22%2C%22password%22%3Atrue%7D%5D&config=%7B%22type%22%3A%22stdio%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40heliyos%2Fheliyos-mcp%22%5D%2C%22env%22%3A%7B%22HELIYOS_API_KEY%22%3A%22%24%7Binput%3Aheliyos-api-key%7D%22%7D%7D)
+[Install Heliyos in VS Code](https://vscode.dev/redirect/mcp/install?name=heliyos&inputs=%5B%7B%22type%22%3A%22promptString%22%2C%22id%22%3A%22heliyos-api-key%22%2C%22description%22%3A%22Heliyos+API+key+%28Settings+%E2%86%92+API+keys%29%22%2C%22password%22%3Atrue%7D%5D&config=%7B%22type%22%3A%22stdio%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40heliyos%2Fheliyos-mcp%40latest%22%5D%2C%22env%22%3A%7B%22HELIYOS_API_KEY%22%3A%22%24%7Binput%3Aheliyos-api-key%7D%22%7D%7D)
 
 The link opens this deeplink, which you can also paste into your browser:
 
 ```text
-vscode:mcp/install?%7B%22name%22%3A%22heliyos%22%2C%22inputs%22%3A%5B%7B%22type%22%3A%22promptString%22%2C%22id%22%3A%22heliyos-api-key%22%2C%22description%22%3A%22Heliyos%20API%20key%20(Settings%20%E2%86%92%20API%20keys)%22%2C%22password%22%3Atrue%7D%5D%2C%22type%22%3A%22stdio%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40heliyos%2Fheliyos-mcp%22%5D%2C%22env%22%3A%7B%22HELIYOS_API_KEY%22%3A%22%24%7Binput%3Aheliyos-api-key%7D%22%7D%7D)%22%2C%22password%22%3Atrue%7D%5D%2C%22type%22%3A%22stdio%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40heliyos%2Fmcp%22%5D%2C%22env%22%3A%7B%22HELIYOS_API_KEY%22%3A%22%24%7Binput%3Aheliyos-api-key%7D%22%7D%7D
+vscode:mcp/install?%7B%22name%22%3A%22heliyos%22%2C%22inputs%22%3A%5B%7B%22type%22%3A%22promptString%22%2C%22id%22%3A%22heliyos-api-key%22%2C%22description%22%3A%22Heliyos%20API%20key%20(Settings%20%E2%86%92%20API%20keys)%22%2C%22password%22%3Atrue%7D%5D%2C%22type%22%3A%22stdio%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40heliyos%2Fheliyos-mcp%40latest%22%5D%2C%22env%22%3A%7B%22HELIYOS_API_KEY%22%3A%22%24%7Binput%3Aheliyos-api-key%7D%22%7D%7D)%22%2C%22password%22%3Atrue%7D%5D%2C%22type%22%3A%22stdio%22%2C%22command%22%3A%22npx%22%2C%22args%22%3A%5B%22-y%22%2C%22%40heliyos%2Fmcp%22%5D%2C%22env%22%3A%7B%22HELIYOS_API_KEY%22%3A%22%24%7Binput%3Aheliyos-api-key%7D%22%7D%7D
 ```
 
 VS Code asks for the key the first time the server starts and keeps it in its secret storage. To set it up by hand, add this to `.vscode/mcp.json` in a project, or to your user `mcp.json` (**MCP: Open User Configuration**):
@@ -197,7 +198,7 @@ VS Code asks for the key the first time the server starts and keeps it in its se
     "heliyos": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@heliyos/heliyos-mcp"],
+      "args": ["-y", "@heliyos/heliyos-mcp@latest"],
       "env": { "HELIYOS_API_KEY": "${input:heliyos-api-key}" }
     }
   }
@@ -213,7 +214,7 @@ In the agent panel, open **… → MCP Servers → Manage MCP Servers → View r
   "mcpServers": {
     "heliyos": {
       "command": "npx",
-      "args": ["-y", "@heliyos/heliyos-mcp"],
+      "args": ["-y", "@heliyos/heliyos-mcp@latest"],
       "env": { "HELIYOS_API_KEY": "YOUR_HELIYOS_API_KEY" }
     }
   }
@@ -225,7 +226,7 @@ In the agent panel, open **… → MCP Servers → Manage MCP Servers → View r
 Run the package over stdio with the key in the environment:
 
 ```sh
-HELIYOS_API_KEY=YOUR_HELIYOS_API_KEY npx -y @heliyos/heliyos-mcp
+HELIYOS_API_KEY=YOUR_HELIYOS_API_KEY npx -y @heliyos/heliyos-mcp@latest
 ```
 
 The repository also ships portable [Agent Plugins](https://agent-plugins.org) manifests (`plugin.json` and `mcp.json`) for clients that install plugins from a Git repository. They do not carry a key, so set `HELIYOS_API_KEY` in the environment your client starts servers with. In the MCP Registry the server is listed as `ai.heliyos/heliyos-mcp`.
@@ -254,15 +255,22 @@ A rate-limited request (HTTP 429) is retried once after the `Retry-After` delay,
 | `HELIYOS_API_KEY` | Yes | None | Your Heliyos API key. It must start with `heliyos_`. |
 | `HELIYOS_BASE_URL` | No | `https://api-prod.heliyos.ai` | The Heliyos API to call. It must use https; plain http is accepted only for localhost. |
 | `HELIYOS_MCP_EXPERIMENTAL` | No | Off | `1`, `true`, `yes` or `on` adds the experimental tools marked below. |
+| `HELIYOS_MCP_UPDATE_CHECK` | No | On | `0`, `false`, `no` or `off` turns off the daily check for a newer version (see [Updates](#updates)). It is also off when `CI` or `NO_UPDATE_NOTIFIER` is set. |
 
 The server also offers a resource template, `heliyos://records/{id}`, which returns one record as JSON, and two prompts: `prepare_account_review` (for one company) and `daily_pipeline_summary`.
+
+## Updates
+
+Every install command above runs `@heliyos/heliyos-mcp@latest`, so restarting your client, or the Heliyos MCP server in it, starts the newest release. Plugin installs (Claude Code, Codex, Cursor) also update through their marketplace.
+
+Once a day the server asks the public npm registry for the newest version number. When a newer release exists, the first tool result of the session ends with one line saying so, how to update, and a link to the [changelog](https://docs.heliyos.ai/changelog), so your agent can tell you. The check runs in the background, never delays or fails a tool, and sends no key and nothing about you or your workspace. Turn it off with `HELIYOS_MCP_UPDATE_CHECK=0`.
 
 ## Tools
 
 Every tool is named `heliyos_<resource>_<verb>` and declares whether it reads, writes or deletes, so your client can ask before it changes anything. Reads take `response_format` (`concise` or `detailed`), and lists take `limit` and `cursor`.
 
 <!-- tools:start (generated by scripts/tool-table.mjs; do not edit) -->
-73 tools by default, and 4 more with `HELIYOS_MCP_EXPERIMENTAL=1`. Kind is read (no changes), write (creates or updates) or destructive (deletes or removes).
+74 tools by default, and 4 more with `HELIYOS_MCP_EXPERIMENTAL=1`. Kind is read (no changes), write (creates or updates) or destructive (deletes or removes).
 
 #### Records
 
@@ -284,6 +292,7 @@ Every tool is named `heliyos_<resource>_<verb>` and declares whether it reads, w
 | `heliyos_records_events` | Read a record's change history | read |
 | `heliyos_interactions_list` | List emails and meetings | read |
 | `heliyos_interactions_get` | Get an email or meeting | read |
+| `heliyos_interactions_transcript` | Read a meeting transcript | read |
 
 #### Workspace, objects and fields
 
@@ -416,10 +425,10 @@ Every tool is named `heliyos_<resource>_<verb>` and declares whether it reads, w
 
 - **Your key stays on your machine.** The server reads it from its environment and sends it only to the Heliyos API (`HELIYOS_BASE_URL`), as a bearer token over https. It refuses a base URL that is not https, other than localhost.
 - **File uploads skip the key.** File content goes to a short-lived signed storage URL, and that request does not carry your key.
-- **No telemetry.** The server sends nothing anywhere else and keeps no logs. Diagnostics go to your client's stderr, and error messages have keys removed.
+- **No telemetry.** Besides the Heliyos API, the server makes one request: at most once a day it asks the public npm registry (`registry.npmjs.org`) for the newest version of this package. That request carries no key and nothing about you or your workspace, and `HELIYOS_MCP_UPDATE_CHECK=0` turns it off. The server keeps no logs. Diagnostics go to your client's stderr, and error messages have keys removed.
 - **Rate limits.** The API allows 60 requests per minute per key, and per IP address. When it answers 429, the server waits for `Retry-After` and retries once.
 - **Least access.** A key has admin rights in one workspace. Give it an expiry, keep one key per person and machine, and revoke it in **Settings → API keys** when you no longer need it.
-- **Destructive tools are marked.** Deletes and removals are annotated as destructive, and the agent skill tells agents to confirm them first.
+- **Destructive tools are marked.** Deletes and removals are annotated as destructive, and the agent skills tell agents to confirm them first.
 
 Report a security issue privately through [GitHub security advisories](https://github.com/heliyos-ai/heliyos-mcp/security/advisories/new) rather than in a public issue.
 
@@ -433,9 +442,10 @@ Report a security issue privately through [GitHub security advisories](https://g
 | `FORBIDDEN_ACTION` | The workspace plan or billing status does not allow the action, or the action is not available to API keys. |
 | `RATE_LIMITED` | You are above 60 requests per minute. Wait a minute, and prefer list calls over many single gets. |
 | `heliyos_ask` times out | Raise the client's tool timeout (see [Tool timeout](#tool-timeout)). The run keeps going; follow it with `heliyos_runs_get`. |
-| The server shows "connecting" on its first start | The first `npx -y @heliyos/heliyos-mcp` downloads the package, which can take 20 to 30 seconds on a slow connection and outlast a client's startup timeout. Warm the cache once from a terminal with `npx -y @heliyos/heliyos-mcp --version`, then reconnect; later starts take about a second. Or raise the timeout (Codex `startup_timeout_sec`, Claude Code `MCP_TIMEOUT=60000`). |
+| The server shows "connecting" on its first start | The first `npx -y @heliyos/heliyos-mcp@latest` downloads the package, which can take 20 to 30 seconds on a slow connection and outlast a client's startup timeout. Warm the cache once from a terminal with `npx -y @heliyos/heliyos-mcp@latest --version`, then reconnect; later starts take about a second. Or raise the timeout (Codex `startup_timeout_sec`, Claude Code `MCP_TIMEOUT=60000`). |
 | `Node 16.x is too old` or tools fail with `fetch is not defined` | The client started `npx` with an old Node, usually a version manager's default. The server needs Node 20 or newer and restarts itself on the newest suitable Node it finds (nvm, fnm, n, Volta, Homebrew, PATH); the message names which one. If it finds none, install Node 20+ or run `nvm install 20 && nvm alias default 20`, then restart the client. Apps opened from the dock may not find `npx` at all; use its full path from `which npx`. |
 | Experimental tools are missing | Set `HELIYOS_MCP_EXPERIMENTAL=1` and restart the client. |
+| The agent says an update is available, but a restart keeps the old version | Your client's command does not end in `@latest`. Change `@heliyos/heliyos-mcp` to `@heliyos/heliyos-mcp@latest` in its configuration, or update the Heliyos plugin, then restart. |
 
 Still stuck? Open an issue at [github.com/heliyos-ai/heliyos-mcp/issues](https://github.com/heliyos-ai/heliyos-mcp/issues). Never paste your key.
 
@@ -467,7 +477,7 @@ claude mcp add --transport stdio --env HELIYOS_API_KEY=YOUR_HELIYOS_API_KEY --sc
 - `src/client/openapi/` holds copies of the Heliyos API's OpenAPI documents. `npm run codegen` turns them into a typed operation table (`src/client/generated.ts`) with zod schemas, so every request is validated before it is sent.
 - `src/tools/` defines one file per resource. Each tool declares its input and output schemas, its annotations (read, write or destructive) and a handler that calls one or two API operations and renders a short text plus `structuredContent`.
 - `tests/` runs every tool against a mocked API with msw. A snapshot test pins the public tool contract (names, annotations, input keys), so an accidental change fails the build.
-- `skills/heliyos/SKILL.md` ships with the Claude Code plugin and teaches the agent when to use which tool.
+- `skills/` ships with the Claude Code plugin: `skills/heliyos/SKILL.md` routes the agent to a module skill (`skills/heliyos-<module>/SKILL.md`), which says when and how to use each of its tools. A test fails unless every tool is documented in exactly one module skill.
 
 ### Updating the API client
 

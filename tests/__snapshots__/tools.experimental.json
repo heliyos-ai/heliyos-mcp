@@ -375,7 +375,7 @@
   {
     "name": "heliyos_interactions_list",
     "title": "List emails and meetings",
-    "description": "Lists synced emails and meetings, newest first, optionally only those linked to one record (record_id) or of one channel. Each has its subject or title, time, AI summary and the records it is linked to. \"detailed\" adds participants and next steps; heliyos_interactions_get returns one with its full summary. Order with `sort`. Returns structuredContent {interactions:[{id, channel, title, at, summary, record_ids}], next_cursor}.",
+    "description": "Lists synced emails and meetings, newest first, optionally only those linked to one record (record_id) or of one channel. Each has its subject or title, time, AI summary and the records it is linked to. \"detailed\" adds participants, next steps and key takeaways. Meetings carry meeting_status and transcript_turns; read a transcript with heliyos_interactions_transcript. heliyos_interactions_get returns one with its full summary. Order with `sort`. Returns structuredContent {interactions:[{id, channel, title, at, summary, record_ids}], next_cursor}.",
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -399,7 +399,7 @@
   {
     "name": "heliyos_interactions_get",
     "title": "Get an email or meeting",
-    "description": "Fetches one synced email thread or meeting by id (from heliyos_interactions_list or heliyos_records_timeline): subject or title, time, the AI summary, sentiment, the records it is linked to, participants and next steps. \"concise\" cuts the summary; \"detailed\" returns all of it. Returns structuredContent {interaction}.",
+    "description": "Fetches one synced email thread or meeting by id (from heliyos_interactions_list or heliyos_records_timeline): subject or title, time, the AI summary, sentiment, the records it is linked to, participants, next steps and key takeaways. A meeting also has meeting_status and transcript_turns, the number of speaker turns stored; read them with heliyos_interactions_transcript. \"concise\" cuts the summary; \"detailed\" returns all of it. Returns structuredContent {interaction}.",
     "annotations": {
       "readOnlyHint": true,
       "destructiveHint": false,
@@ -412,6 +412,32 @@
     ],
     "outputKeys": [
       "interaction"
+    ]
+  },
+  {
+    "name": "heliyos_interactions_transcript",
+    "title": "Read a meeting transcript",
+    "description": "Returns the recorded transcript of one meeting (an id from heliyos_interactions_list or heliyos_interactions_get): speaker turns in order, each with its timestamp from the start of the meeting, speaker name and what was said. A page holds as many whole turns as fit in one result, up to `limit`; nothing is cut. A turn longer than a whole page is split across pages (its `part` says which characters each page holds). Follow next_cursor until it is absent to read the whole transcript, every word exactly once. A meeting with no stored transcript returns no turns and its meeting_status. Returns structuredContent {interaction_id, title, meeting_status, total_turns, from_turn, to_turn, turns:[{turn, timestamp, speaker, dialogue, part}], next_cursor}.",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputKeys": [
+      "cursor",
+      "interaction_id",
+      "limit"
+    ],
+    "outputKeys": [
+      "from_turn",
+      "interaction_id",
+      "meeting_status",
+      "next_cursor",
+      "title",
+      "to_turn",
+      "total_turns",
+      "turns"
     ]
   },
   {
