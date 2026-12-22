@@ -25,7 +25,7 @@ Examples of unacceptable behaviour:
 
 Maintainers are responsible for clarifying and enforcing these standards and will take appropriate and fair corrective action in response to any behaviour they deem inappropriate, threatening, offensive or harmful. They may remove, edit or reject comments, commits, code, issues and other contributions that are not aligned with this code of conduct.
 
-Instances of abusive, harassing or otherwise unacceptable behaviour may be reported to the maintainers privately through [GitHub security advisories](https://github.com/heliyos-ai/heliyos-mcp/security/advisories/new) or by contacting Heliyos through [heliyos.ai](https://www.heliyos.ai). All complaints will be reviewed and investigated promptly and fairly, and the privacy of the reporter will be respected.
+Instances of abusive, harassing or otherwise unacceptable behaviour may be reported to the maintainers privately through [GitHub security advisories](https://github.com/heliyos-ai/heliyos-mcp/security/advisories/new) or by emailing [support@heliyos.ai](mailto:support@heliyos.ai). All complaints will be reviewed and investigated promptly and fairly, and the privacy of the reporter will be respected.
 
 ## Attribution
 

@@ -50,7 +50,8 @@
   },
   "homepage": "https://docs.heliyos.ai/mcp/overview",
   "bugs": {
-    "url": "https://github.com/heliyos-ai/heliyos-mcp/issues"
+    "url": "https://github.com/heliyos-ai/heliyos-mcp/issues",
+    "email": "support@heliyos.ai"
   },
   "license": "MIT",
   "author": {

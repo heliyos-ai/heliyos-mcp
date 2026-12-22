@@ -447,7 +447,7 @@ Report a security issue privately through [GitHub security advisories](https://g
 | Experimental tools are missing | Set `HELIYOS_MCP_EXPERIMENTAL=1` and restart the client. |
 | The agent says an update is available, but a restart keeps the old version | Your client's command does not end in `@latest`. Change `@heliyos/heliyos-mcp` to `@heliyos/heliyos-mcp@latest` in its configuration, or update the Heliyos plugin, then restart. |
 
-Still stuck? Open an issue at [github.com/heliyos-ai/heliyos-mcp/issues](https://github.com/heliyos-ai/heliyos-mcp/issues). Never paste your key.
+Still stuck? Open an issue at [github.com/heliyos-ai/heliyos-mcp/issues](https://github.com/heliyos-ai/heliyos-mcp/issues) or email [support@heliyos.ai](mailto:support@heliyos.ai). Never paste your key.
 
 ## Development
 
