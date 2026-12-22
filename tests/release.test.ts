@@ -145,7 +145,7 @@ describe("set-version", () => {
       .split("\n");
     expect(printed).toContain("src/version.ts");
     git(dir, "add", "--", ...printed);
-    git(dir, "commit", "--quiet", "-m", "Bump version to 1.2.3 [skip ci]");
+    git(dir, "commit", "--quiet", "-m", "Release 1.2.3");
     expect(git(dir, "status", "--porcelain")).toBe("");
     execFileSync(process.execPath, ["scripts/codegen.mjs"], { cwd: dir, encoding: "utf8" });
     expect(git(dir, "status", "--porcelain")).toBe("");
@@ -197,7 +197,6 @@ describe("GitHub workflows", () => {
     expect(publish).toMatch(/ACCESS" != "public"/);
     expect(publish).toContain("npm publish --access public --provenance");
     expect(publish).not.toMatch(/NODE_AUTH_TOKEN|NPM_TOKEN/);
-    expect(publish).toContain("node scripts/set-version.mjs");
     expect(publish).toContain("npm run prepublish:check");
     expect(publish.indexOf("npm publish --access public")).toBeLessThan(publish.indexOf("mcp-publisher publish"));
   });
@@ -208,14 +207,25 @@ describe("GitHub workflows", () => {
     expect(publish).not.toContain("actions/cache");
   });
 
-  it("commits every file the bump writes, with [skip ci], and guards against a bump loop", () => {
-    expect(publish).toContain('node scripts/set-version.mjs "$NEW_VERSION" > "$RUNNER_TEMP/version-files.txt"');
-    expect(publish).toContain('xargs git add -- < "$RUNNER_TEMP/version-files.txt"');
-    expect(publish).toContain('git commit -m "Bump version to $NEW_VERSION [skip ci]"');
-    expect(publish.indexOf("git status --porcelain")).toBeLessThan(publish.indexOf("git push origin main"));
-    expect(publish).toContain("!contains(github.event.head_commit.message, '[skip ci]')");
-    expect(publish).toContain("!startsWith(github.event.head_commit.message, 'Bump version to ')");
-    expect(publish).toContain("github.actor != 'github-actions[bot]'");
+  it("never writes to the repository, so the ruleset on main cannot block a release", () => {
+    expect(publish).not.toMatch(/git (commit|push)/);
+    expect(publish).not.toContain("contents: write");
+    expect(publish).not.toMatch(/GIT_USER_(EMAIL|NAME)/);
+  });
+
+  it("publishes only a version npm does not have yet, and decides that without the release credentials", () => {
+    const [check, release] = publish.split("\n  build-and-publish:\n");
+    expect(check).toContain('npm view "$NAME" versions --json');
+    expect(check).not.toContain("environment: release");
+    expect(check).not.toContain("secrets.");
+    // Only the publishing job may mint the OIDC token.
+    expect(check).not.toContain("id-token");
+    expect(release).toContain("id-token: write");
+    expect(release).toContain("needs: check-version");
+    expect(release).toContain("needs.check-version.outputs.published == 'false' || github.event_name == 'workflow_dispatch'");
+    expect(release).toMatch(
+      /if: needs\.check-version\.outputs\.published == 'false'\n\s+run: npm publish --access public --provenance/
+    );
   });
 
   it("pins every action to a commit SHA and npm to an exact version", () => {

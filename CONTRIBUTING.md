@@ -83,7 +83,7 @@ Commit the updated JSON and `src/client/generated.ts` together. CI checks that t
 
 ## Releasing (maintainers)
 
-Every push to `main` publishes. The workflow in `.github/workflows/publish-package.yml` bumps the patch version if the current one is already on npm, publishes to npm with provenance, and then to the MCP registry.
+A merge to `main` publishes when it carries a version that npm does not have yet. The workflow in `.github/workflows/publish-package.yml` publishes to npm with provenance, and then to the MCP registry. When the version is already on npm it publishes nothing, so set the version in the pull request you want released.
 
 ### One-time setup
 
@@ -96,9 +96,8 @@ Every push to `main` publishes. The workflow in `.github/workflows/publish-packa
 **GitHub repository.**
 
 1. **Settings**, **Environments**, create `release`. Under deployment branches allow `main` only.
-2. In that environment add two secrets: `GIT_USER_EMAIL` and `GIT_USER_NAME`, the identity the workflow commits version bumps with (a bot account or a maintainer).
-3. **Settings**, **Actions**, **General**: workflow permissions "Read and write permissions" are not needed; the workflow requests `contents: write` and `id-token: write` itself.
-4. Protect `main`: require the Test workflow to pass before merging.
+2. **Settings**, **Actions**, **General**: workflow permissions "Read and write permissions" are not needed; the workflow requests `id-token: write` itself and never writes to the repository.
+3. Protect `main`: require the Test workflow to pass before merging.
 
 **MCP registry (optional, adds the server to registry.modelcontextprotocol.io).**
 
@@ -112,13 +111,16 @@ openssl pkey -in heliyos-mcp.pem -noout -text | grep -A2 'priv:' | tail -n 2 | t
 
 Add the TXT record on `heliyos.ai`, then add `MCP_PRIVATE_KEY` to the `release` environment. Until that secret exists the registry steps are skipped and the npm publish still runs.
 
-### Cutting a specific version
+### Cutting a release
 
 ```sh
+git switch -c release/1.2.0
 node scripts/set-version.mjs 1.2.0
 git add -A && git commit -m "Release 1.2.0"
-git push origin main
+git push -u origin release/1.2.0
 ```
+
+Open a pull request and merge it. The merge publishes the version.
 
 `set-version.mjs` keeps `package.json`, the lockfile, `server.json`, every plugin manifest and `src/version.ts` in step. Add the release notes to `CHANGELOG.md` in the same commit.
 

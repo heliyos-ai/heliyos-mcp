@@ -1,18 +1,20 @@
 name: Publish Package to NPM
 
+# Publishes when a push to main carries a version npm does not have yet. The
+# version is set in the pull request (`node scripts/set-version.mjs <version>`).
+# This workflow never pushes to main: the ruleset there rejects any commit that
+# CodeQL has not scanned, which includes every commit a workflow makes itself.
 on:
   push:
     branches:
       - main
-  # Start a release from the current main by hand (Actions tab, Run workflow,
-  # or `gh workflow run publish-package.yml`). Use this instead of re-running a
-  # failed run: a re-run checks out the run's original commit, so if that run
-  # already pushed a version bump, its push is rejected as non-fast-forward.
+  # Run by hand (Actions tab, Run workflow, or
+  # `gh workflow run publish-package.yml`) to finish a release whose MCP
+  # registry step failed after npm already had the version.
   workflow_dispatch:
 
 permissions:
-  id-token: write # Required for npm Trusted Publishing (OIDC) and provenance
-  contents: write # Required for the automatic version-bump commit/push
+  contents: read
 
 # Never run two releases at once: both would try to publish the same version.
 concurrency:
@@ -20,15 +22,38 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  check-version:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.check.outputs.version }}
+      published: ${{ steps.check.outputs.published }}
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Lists every version instead of asking for one, so a registry error
+      # fails here and is never mistaken for "not published yet".
+      - name: Check whether npm already has this version
+        id: check
+        run: |
+          NAME=$(jq -r '.name' package.json)
+          VERSION=$(jq -r '.version' package.json)
+          VERSIONS=$(npm view "$NAME" versions --json)
+          PUBLISHED=$(jq -r --arg v "$VERSION" '[.] | flatten | any(. == $v)' <<< "$VERSIONS")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "published=$PUBLISHED" >> "$GITHUB_OUTPUT"
+          if [ "$PUBLISHED" = "true" ]; then
+            echo "::notice::$NAME@$VERSION is already on npm. To release, set a new version in a pull request with: node scripts/set-version.mjs <version>"
+          else
+            echo "$NAME@$VERSION is not on npm yet. Publishing it."
+          fi
+
   build-and-publish:
-    # Loop guard. The bump commit below says "[skip ci]" and starts with
-    # "Bump version to ". GitHub already skips "[skip ci]" pushes, and this
-    # condition also stops the job when the push came from the bump itself or
-    # from the Actions bot, even if a PAT or App token pushed it.
-    if: >-
-      ${{ !contains(github.event.head_commit.message, '[skip ci]')
-      && !startsWith(github.event.head_commit.message, 'Bump version to ')
-      && github.actor != 'github-actions[bot]' }}
+    needs: check-version
+    if: ${{ needs.check-version.outputs.published == 'false' || github.event_name == 'workflow_dispatch' }}
+    permissions:
+      contents: read
+      id-token: write # Required for npm Trusted Publishing (OIDC) and provenance
     runs-on: ubuntu-latest
     # Holds MCP_PRIVATE_KEY. Restrict this environment to the main branch.
     environment: release
@@ -57,41 +82,6 @@ jobs:
       # here (none is needed at runtime) and no npm cache is restored into it.
       - name: Install dependencies
         run: npm ci --ignore-scripts
-
-      - name: Configure Git
-        run: |
-          git config --global user.email "${{ secrets.GIT_USER_EMAIL }}"
-          git config --global user.name "${{ secrets.GIT_USER_NAME }}"
-
-      # npm refuses to publish a version twice. When the current version is
-      # already on npm, set-version.mjs bumps the patch version in package.json,
-      # the lockfile, server.json, every plugin manifest and src/version.ts, and
-      # prints the files it wrote; exactly those are committed. The tree must be
-      # clean afterwards, so test.yml's codegen drift check stays green.
-      # This runs before the build so dist carries the new version.
-      - name: Bump the version if it is already published
-        id: version_check
-        run: |
-          NAME=$(jq -r '.name' package.json)
-          CURR_VERSION=$(jq -r '.version' package.json)
-          echo "Current version: $CURR_VERSION"
-          if npm view "$NAME@$CURR_VERSION" version > /dev/null 2>&1; then
-            IFS='.' read -r MAJOR MINOR PATCH <<< "$CURR_VERSION"
-            NEW_VERSION=$MAJOR.$MINOR.$((PATCH + 1))
-            echo "$NAME@$CURR_VERSION is already published. Bumping to $NEW_VERSION."
-            node scripts/set-version.mjs "$NEW_VERSION" > "$RUNNER_TEMP/version-files.txt"
-            xargs git add -- < "$RUNNER_TEMP/version-files.txt"
-            git commit -m "Bump version to $NEW_VERSION [skip ci]"
-            # Regenerating must change nothing the commit did not already carry.
-            npm run codegen
-            if [ -n "$(git status --porcelain)" ]; then
-              echo "::error::The version bump left uncommitted changes:"
-              git status --porcelain
-              exit 1
-            fi
-            git push origin main
-          fi
-          echo "version=$(jq -r '.version' package.json)" >> "$GITHUB_OUTPUT"
 
       - name: Build package
         run: npm run build
@@ -124,6 +114,7 @@ jobs:
       # OIDC id-token exchanged with npm's Trusted Publisher for this repo,
       # and --provenance links the published tarball to this workflow run.
       - name: Publish to NPM (OIDC trusted publishing)
+        if: needs.check-version.outputs.published == 'false'
         run: npm publish --access public --provenance
 
       # The MCP registry checks the npm package (and its mcpName) when it
@@ -131,7 +122,7 @@ jobs:
       - name: Wait for npm to serve the new version
         run: |
           NAME=$(jq -r '.name' package.json)
-          VERSION="${{ steps.version_check.outputs.version }}"
+          VERSION="${{ needs.check-version.outputs.version }}"
           for attempt in $(seq 1 30); do
             if npm view "$NAME@$VERSION" version > /dev/null 2>&1; then
               echo "$NAME@$VERSION is live."
