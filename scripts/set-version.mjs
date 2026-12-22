@@ -6,8 +6,9 @@
  *
  * Writes the version into every JSON field in VERSION_FIELDS and regenerates
  * src/version.ts (the same output `npm run codegen` produces), then prints
- * the paths it wrote, one per line, so the publish workflow commits exactly
- * those files. scripts/prepublish-check.mjs uses readVersions() to refuse a
+ * the paths it wrote, one per line. Run it in the pull request that should
+ * release: the publish workflow publishes a version npm does not have yet and
+ * never bumps one itself. scripts/prepublish-check.mjs uses readVersions() to refuse a
  * mismatch.
  */
 import { existsSync, readFileSync, writeFileSync } from "node:fs";

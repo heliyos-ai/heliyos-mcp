@@ -494,13 +494,13 @@ With those two variables set, `npm run prepublish:check` and the drift test also
 
 ### Releasing
 
-Releases are published by GitHub Actions on every push to `main` (`.github/workflows/publish-package.yml`):
+Set the version in your pull request with `node scripts/set-version.mjs 1.2.0`, which keeps `package.json`, the lockfile, `server.json`, every plugin manifest and `src/version.ts` on the same version. When it merges to `main`, GitHub Actions publishes it (`.github/workflows/publish-package.yml`):
 
-1. CI builds, tests and checks the package and manifests.
-2. If the version in `package.json` is already on npm, the workflow bumps the patch version with `node scripts/set-version.mjs`, which keeps `package.json`, the lockfile, `server.json`, every plugin manifest and `src/version.ts` on the same version, and commits the bump.
+1. If the version in `package.json` is already on npm, the workflow stops there and publishes nothing.
+2. Otherwise it builds, tests and checks the package and manifests.
 3. It publishes to npm with provenance through npm trusted publishing (no token is stored anywhere), waits until the version is served, and then publishes `server.json` to the MCP registry when the `MCP_PRIVATE_KEY` secret is configured.
 
-To cut a specific version, run `node scripts/set-version.mjs 1.2.0`, commit, and push to `main`. See [CONTRIBUTING.md](CONTRIBUTING.md) for the one-time repository setup.
+The workflow never commits to `main`. See [CONTRIBUTING.md](CONTRIBUTING.md) for the one-time repository setup.
 
 ## Contributing
 
