@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Please report security issues privately through [GitHub security advisories](https://github.com/heliyos-ai/heliyos-mcp/security/advisories/new). Do not open a public issue or pull request for a vulnerability.
+Please report security issues privately through [GitHub security advisories](https://github.com/heliyos-ai/heliyos-mcp/security/advisories/new). If you cannot use GitHub, email [support@heliyos.ai](mailto:support@heliyos.ai). Do not open a public issue or pull request for a vulnerability.
 
 Include what you found, how to reproduce it, and the version of `@heliyos/heliyos-mcp` you tested. We acknowledge reports within three working days and keep you informed until the fix is released. We credit reporters in the release notes unless they prefer not to be named.
 

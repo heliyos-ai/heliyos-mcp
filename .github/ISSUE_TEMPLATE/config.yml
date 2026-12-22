@@ -7,5 +7,5 @@ contact_links:
     url: https://docs.heliyos.ai/mcp/overview
     about: Setup for every client, the full tool reference and troubleshooting.
   - name: Heliyos product support
-    url: https://www.heliyos.ai
+    url: mailto:support@heliyos.ai
     about: Questions about your Heliyos workspace, plan or API keys rather than this package.
