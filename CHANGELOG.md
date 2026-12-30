@@ -4,6 +4,12 @@ All notable changes to `@heliyos/heliyos-mcp` are recorded here. The format foll
 
 ## [Unreleased]
 
+## [1.1.3]
+
+### Added
+
+- The Glama listing in the README: a score badge, and a section on trying the server online before installing it.
+
 ## [1.1.2]
 
 ### Added
@@ -57,6 +63,7 @@ First public release.
 - Request validation against the Heliyos OpenAPI documents before anything is sent, keyset and page cursors with one `next_cursor` convention, a 120 second tool budget with one retry on rate limiting, and redaction of credentials from every result.
 
 [Unreleased]: https://github.com/heliyos-ai/heliyos-mcp/compare/v1.0.0...HEAD
+[1.1.3]: https://www.npmjs.com/package/@heliyos/heliyos-mcp/v/1.1.3
 [1.1.2]: https://www.npmjs.com/package/@heliyos/heliyos-mcp/v/1.1.2
 [1.1.1]: https://www.npmjs.com/package/@heliyos/heliyos-mcp/v/1.1.1
 [1.1.0]: https://www.npmjs.com/package/@heliyos/heliyos-mcp/v/1.1.0
