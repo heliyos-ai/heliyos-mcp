@@ -19,6 +19,7 @@
   <a href="https://nodejs.org"><img alt="Node 20+" src="https://img.shields.io/badge/node-%3E%3D20-brightgreen"></a>
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-blue"></a>
   <a href="https://modelcontextprotocol.io"><img alt="MCP" src="https://img.shields.io/badge/protocol-MCP-black"></a>
+  <a href="https://glama.ai/mcp/servers/heliyos-ai/heliyos-mcp"><img alt="Heliyos MCP server on Glama" src="https://glama.ai/mcp/servers/heliyos-ai/heliyos-mcp/badges/score.svg"></a>
 </p>
 
 `@heliyos/heliyos-mcp` is a [Model Context Protocol](https://modelcontextprotocol.io) server for [Heliyos](https://www.heliyos.ai). It runs on your machine over stdio and calls the [Heliyos API](https://docs.heliyos.ai/api-reference/introduction) with a workspace API key, so an agent in Claude Code, Codex, Cursor, VS Code, Antigravity or any other MCP client can work in your CRM.
@@ -51,9 +52,14 @@ Important actions that workers take still wait for review in Heliyos, so the tea
 
 Every other client is covered in [Install](#install).
 
+## Try it on Glama
+
+The [Heliyos listing on Glama](https://glama.ai/mcp/servers/heliyos-ai/heliyos-mcp) lets you browse the tools and their quality score, and test the server online in [MCP Inspector](https://glama.ai/mcp/inspector) before you install it. Calls need a Heliyos API key, so create one for the test and delete it afterwards.
+
 ## Contents
 
 - [Quick start](#quick-start)
+- [Try it on Glama](#try-it-on-glama)
 - [Before you start](#before-you-start)
 - [Install](#install)
 - [Tool timeout](#tool-timeout)
